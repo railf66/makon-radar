@@ -14,6 +14,10 @@ def matches(item: dict, f: dict) -> bool:
             return False
         if min(r, 4) not in f["rooms"]:
             return False
+    if f.get("comm") and item["ptype"] == "commercial":
+        kinds = set(filter(None, (item.get("comm") or "").split(",")))
+        if not kinds & set(f["comm"]):
+            return False
     price = item.get("price_usd")
     if f["price_min"] and (price is None or price < f["price_min"]):
         return False
@@ -39,6 +43,8 @@ def format_listing(item: dict, lang: str) -> str:
         details.append(f"{t('floor_word', lang)} {item['floor']}")
     if details:
         lines.append(" · ".join(details))
+    if item.get("comm"):
+        lines.append("🏢 " + ", ".join(t(f"comm_{k}", lang) for k in item["comm"].split(",") if k))
     if item.get("price_text"):
         lines.append(f"💰 {escape(item['price_text'])}")
     if item.get("district_raw"):
