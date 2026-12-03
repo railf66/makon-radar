@@ -106,6 +106,9 @@ T = {
     "ptype_flat": {"ru": "Квартира", "uz": "Kvartira"},
     "ptype_house": {"ru": "Дом", "uz": "Hovli/uy"},
     "ptype_commercial": {"ru": "Коммерция", "uz": "Tijorat"},
+    "comm_ground": {"ru": "1 этаж", "uz": "1-qavat"},
+    "comm_building": {"ru": "Отдельное здание", "uz": "Alohida bino"},
+    "comm_bc": {"ru": "Бизнес-центр", "uz": "Biznes markaz"},
     "price_ask": {
         "ru": "Отправьте диапазон цены в долларах, например: 30000-60000\nДля аренды в месяц: 300-600\nОтправьте 0, чтобы убрать ограничение.",
         "uz": "Narx oralig‘ini dollarda yuboring, masalan: 30000-60000\nIjara uchun oyiga: 300-600\nCheklovni olib tashlash uchun 0 yuboring.",

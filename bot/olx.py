@@ -69,6 +69,42 @@ def detect_owner(offer: dict) -> bool:
     return True
 
 
+# Виды коммерции, которые можно выбрать в фильтре: 1 этаж / отдельное здание / бизнес-центр.
+# OLX не даёт такого поля, поэтому ищем слова в заголовке, описании и параметрах объявления.
+COMM_WORDS = {
+    "ground": [
+        "первый этаж", "первом этаже", "первого этажа", "нежил", "фасад", "красной лини", "красная лини",
+        "красную лини", "birinchi qavat", "noturar", "qizil chiziq",
+    ],
+    "building": [
+        "отдельно стоящ", "отдельностоящ", "отдельное здание", "здание", "особняк",
+        "alohida bino", "alohida turgan", "bino",
+    ],
+    "bc": [
+        "бизнес центр", "бизнес-центр", "бизнесцентр", "бизнес центре", "бизнес-центре", "бц ", "бц,", "бц.",
+        "офисный центр", "офисном центре", "business center", "business centre", "biznes markaz",
+        "biznes-markaz", "biznes sentr", "biznes center", "ofis markaz",
+    ],
+}
+COMM_KINDS = tuple(COMM_WORDS)
+# «1 этаж», «1-й этаж», «на 1-м этаже», «1-qavat», но не «11 этаж» и не «1/9»
+GROUND_RE = re.compile(r"(?<![\d/])1\s*-?\s*(?:й|ый|ом|м)?\s*(?:этаж|qavat)")
+
+
+def detect_comm(offer: dict, floor: str | None) -> str:
+    """Виды коммерции через запятую, например "ground,bc". Пусто — не поняли."""
+    params = " ".join(
+        f"{p.get('name', '')} {(p.get('value') or {}).get('label', '')}" for p in offer.get("params", [])
+    )
+    own = re.sub(r"<[^>]+>", " ", f" {offer.get('title', '')} {offer.get('description', '')} ".lower())
+    text = f"{own} {params.lower()} "
+    kinds = {k for k, words in COMM_WORDS.items() if any(w in text for w in words)}
+    # «1 этаж» ищем только в тексте продавца: в параметрах рядом стоят «Комнат 1 Этаж 3»
+    if GROUND_RE.search(own) or (floor and floor.split("/")[0] == "1"):
+        kinds.add("ground")
+    return ",".join(k for k in COMM_KINDS if k in kinds)
+
+
 def parse_offer(offer: dict, section: dict) -> dict:
     price = _param(offer, "price")
     amount = price.get("value")
@@ -96,6 +132,7 @@ def parse_offer(offer: dict, section: dict) -> dict:
     rooms = _num(_param(offer, "number_of_rooms", "rooms", "komnat").get("key")
                  or _param(offer, "number_of_rooms", "rooms").get("label"))
 
+    floor = _floor(offer)
     return {
         "id": str(offer["id"]),
         "deal": section["deal"],
@@ -107,7 +144,8 @@ def parse_offer(offer: dict, section: dict) -> dict:
         "rooms": int(rooms) if rooms else None,
         "area": _num(_param(offer, "total_area", "area").get("key")
                      or _param(offer, "total_area", "area").get("label")),
-        "floor": _floor(offer),
+        "floor": floor,
+        "comm": detect_comm(offer, floor) if section["ptype"] == "commercial" else "",
         "district": district,
         "district_raw": district_raw,
         "is_owner": 1 if detect_owner(offer) else 0,

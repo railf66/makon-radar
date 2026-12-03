@@ -15,6 +15,7 @@ from .db import db
 from .dilnoza import push_listing
 from .export import build_excel
 from .filters import format_listing, matches
+from .olx import COMM_KINDS
 from .i18n import DISTRICTS, T, district_name, t
 from .sender import send_listing
 from .similar import similar
@@ -62,6 +63,11 @@ def filters_kb(user):
         [btn(mark(d in f["deal"], t(f"deal_{d}", lang)), f"tg:deal:{d}") for d in ("sale", "rent")],
         [btn(mark(p in f["ptype"], t(f"ptype_{p}", lang)), f"tg:ptype:{p}") for p in ("flat", "house", "commercial")],
         [btn(mark(r in f["rooms"], f"{r}{'+' if r == 4 else ''}"), f"tg:rooms:{r}") for r in (1, 2, 3, 4)],
+    ]
+    if "commercial" in f["ptype"]:
+        # Вид коммерции показываем, только когда выбрана коммерция
+        rows.append([btn(mark(k in f["comm"], t(f"comm_{k}", lang)), f"tg:comm:{k}") for k in COMM_KINDS])
+    rows += [
         [btn(f"📍 {t('f_districts', lang)}: {districts}", "districts")],
         [btn(f"💰 {t('f_price', lang)}: {price}", "price")],
         [btn(mark(f["owner_only"], t("f_owner", lang)), "owner")],
@@ -620,7 +626,7 @@ async def users_list(msg: Message):
     text = "\n\n".join(blocks) or "Агентств пока нет."
     text += ("\n\nКоманды: /extend №А 30 — продлить, /plan №А lite|standard|pro [доп.мест], "
              "/stop №А — закрыть доступ сразу, /move ID №А — перенести сотрудника, /rename №А Название, /remove ID — отключить, "
-             "/newagency Название — новое агентство")
+             "/newagency Название — новое агентство, /commerce ID|№А — фильтр на коммерцию, /filter ID — фильтр сотрудника")
     for i in range(0, len(text), 4000):  # лимит длины сообщения Telegram
         await msg.answer(text[i:i + 4000])
 
@@ -982,6 +988,60 @@ async def set_level(msg: Message):
     if parts[2] == "lite":
         await trim_lite_districts(a["id"])
     await msg.answer(f"Готово: «{a['name']}» — {t(f'level_{parts[2]}', 'ru')}.")
+
+
+COMMERCE_FILTERS = {"deal": [], "ptype": ["commercial"], "comm": list(COMM_KINDS), "rooms": [],
+                    "districts": [], "price_min": 0, "price_max": 0, "owner_only": False}
+
+
+def filters_summary(f: dict) -> str:
+    lang = "ru"
+    part = lambda key, vals: ", ".join(t(f"{key}_{v}", lang) for v in vals) or "любые"
+    districts = ", ".join(district_name(d, lang) for d in f["districts"]) or "все районы"
+    price = (f"{f['price_min'] or 0}–{f['price_max'] or '∞'} $" if f["price_min"] or f["price_max"] else "любая")
+    return (f"сделка: {part('deal', f['deal'])}; тип: {part('ptype', f['ptype'])}; "
+            f"вид коммерции: {part('comm', f.get('comm', []))}; районы: {districts}; цена: {price}"
+            + ("; только собственники" if f["owner_only"] else ""))
+
+
+@router.message(Command("commerce"))
+async def set_commerce(msg: Message):
+    """/commerce ID|№А — настроить сотруднику (или всем в агентстве) фильтр на коммерцию:
+    продажа и аренда, 1 этаж, отдельные здания, бизнес-центры, все районы."""
+    if not admin(msg):
+        return
+    parts = (msg.text or "").split()
+    if len(parts) != 2 or not parts[1].isdigit():
+        await msg.answer("Как настроить фильтр на коммерцию: /commerce ID (Telegram id сотрудника) "
+                         "или /commerce №А (всем сотрудникам агентства). Будут приходить продажа и аренда: "
+                         "1 этаж, отдельные здания, бизнес-центры, все районы. Потом человек может "
+                         "поменять это сам в «Фильтрах».")
+        return
+    arg = int(parts[1])
+    user = await db.get_user(arg)
+    members = [user] if user else []
+    if not members and (a := await db.get_agency(arg)):
+        members = await db.agency_members(a["id"])
+    if not members:
+        await msg.answer("Нет такого сотрудника или агентства. Посмотрите в /users.")
+        return
+    for m in members:
+        await db.update_user(m["id"], filters={**m["filters"], **COMMERCE_FILTERS})
+    names = ", ".join(f"{m['name']} (id {m['id']})" for m in members)
+    await msg.answer(f"Готово: {names}.\nФильтр: {filters_summary({**members[0]['filters'], **COMMERCE_FILTERS})}")
+
+
+@router.message(Command("filter"))
+async def show_user_filter(msg: Message):
+    """/filter ID — посмотреть фильтр сотрудника."""
+    if not admin(msg):
+        return
+    parts = (msg.text or "").split()
+    user = await db.get_user(int(parts[1])) if len(parts) == 2 and parts[1].isdigit() else None
+    if not user:
+        await msg.answer("Как посмотреть фильтр сотрудника: /filter ID (id есть в /users).")
+        return
+    await msg.answer(f"{user['name']} (id {user['id']}): {filters_summary(user['filters'])}")
 
 
 @router.message(Command("msg"))

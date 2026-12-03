@@ -15,6 +15,7 @@ DEFAULT_FILTERS = {
     "price_max": 0,
     "districts": [],   # ключи из i18n.DISTRICTS
     "owner_only": False,
+    "comm": [],        # виды коммерции: ["ground", "building", "bc"], [] = любые
 }
 
 SCHEMA = """
@@ -120,6 +121,11 @@ class DB:
         await self.conn.execute(
             "UPDATE users SET last_agency_id=agency_id WHERE last_agency_id IS NULL AND agency_id IS NOT NULL")
 
+        lcols = {r[1] for r in await (await self.conn.execute("PRAGMA table_info(listings)")).fetchall()}
+        if "comm" not in lcols:
+            # Виды коммерции через запятую: ground (1 этаж), building (здание), bc (бизнес-центр)
+            await self.conn.execute("ALTER TABLE listings ADD COLUMN comm TEXT")
+
     async def close(self):
         if self.conn:
             await self.conn.close()
@@ -223,10 +229,10 @@ class DB:
         cur = await self.conn.execute(
             """INSERT OR IGNORE INTO listings
             (id, deal, ptype, title, url, price_usd, price_text, rooms, area, floor,
-             district, district_raw, is_owner, photo, created_at, first_seen)
+             district, district_raw, is_owner, photo, created_at, first_seen, comm)
             VALUES (:id,:deal,:ptype,:title,:url,:price_usd,:price_text,:rooms,:area,:floor,
-                    :district,:district_raw,:is_owner,:photo,:created_at,:first_seen)""",
-            {**item, "first_seen": now()},
+                    :district,:district_raw,:is_owner,:photo,:created_at,:first_seen,:comm)""",
+            {"comm": "", **item, "first_seen": now()},
         )
         await self.conn.commit()
         return cur.rowcount > 0
