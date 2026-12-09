@@ -188,3 +188,39 @@ async def fetch_all() -> tuple[list[dict], list[str]]:
                 errors.append(f"{section['path']}: {e}")
             await asyncio.sleep(random.uniform(2, 5))  # бережём OLX, не спамим запросами
     return result, errors
+
+
+# Телефоны Узбекистана: +998, код оператора или Ташкента, 7 цифр. Цену без пробелов из 9 цифр с таким
+# началом тоже уберём, но цена в пост идёт отдельно, из данных объявления.
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?998[\s\-()]*)?\(?(?:20|33|50|55|71|77|88|9\d)\)?[\s\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}(?!\d)")
+
+
+def strip_contacts(text: str) -> str:
+    """Убирает телефоны, ссылки и @ники продавца, чтобы они не попали в пост агентства."""
+    text = PHONE_RE.sub("", text or "")
+    text = re.sub(r"https?://\S+|t\.me/\S+|@\w{4,}", "", text)
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
+async def fetch_offer(listing_id: str) -> dict | None:
+    """Описание, параметры и все фото объявления. None — OLX не ответил."""
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(f"{OLX_BASE}/api/v1/offers/{listing_id}/", headers=HEADERS,
+                                   timeout=aiohttp.ClientTimeout(total=30)) as r:
+                if r.status != 200:
+                    return None
+                data = (await r.json(content_type=None)).get("data") or {}
+    except Exception as e:
+        log.warning("Не получил объявление %s: %s", listing_id, e)
+        return None
+    desc = re.sub(r"<br\s*/?>", "\n", data.get("description") or "", flags=re.I)
+    desc = re.sub(r"<[^>]+>", " ", desc)
+    params = []
+    for p in data.get("params") or []:
+        label = (p.get("value") or {}).get("label")
+        if p.get("name") and label:
+            params.append(f"{p['name']}: {label}")
+    photos = [(ph.get("link") or "").replace("{width}", "1000").replace("{height}", "750")
+              for ph in data.get("photos") or []]
+    return {"description": strip_contacts(desc)[:2500], "params": params, "photos": [p for p in photos if p][:10]}

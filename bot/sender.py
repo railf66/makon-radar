@@ -81,8 +81,13 @@ async def send_listing(bot: Bot, user: dict, item: dict, auto: bool = True):
     if config.can_dilnoza(user["id"]):
         row.append(btn(t("dz_done_btn", lang), "dz_done") if at_dilnoza else btn(t("dz_btn", lang), f"dz:{item['id']}"))
     rows = [row]
+    extra = []
     if item.get("is_owner") and mode == "pick":
-        rows.append([btn(t("om_btn", lang), f"om:{item['id']}")])
+        extra.append(btn(t("om_btn", lang), f"om:{item['id']}"))
+    if await db.channels(user.get("agency_id") or -user["id"]):
+        extra.append(btn(t("apo_btn", lang), f"apo:{item['id']}"))
+    if extra:
+        rows.append(extra)
     kb = InlineKeyboardMarkup(inline_keyboard=rows)
     try:
         sent = None
