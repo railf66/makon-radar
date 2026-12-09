@@ -153,6 +153,16 @@ T = {
               "O‘z matningizni bitta xabar bilan yuboring. {детали} (xonalar, tuman, maydon, qavat va narx bitta iborada) "
               "yoki alohida {комнаты}, {район}, {площадь}, {этаж}, {цена}, {объект} (sarlavha) qo‘yish mumkin: bot e’lon ma’lumotlarini qo‘yadi. Ismingiz va agentlik nomini qo‘shing.\nStandart matnga qaytish uchun 0 yuboring.",
     },
+    "om_edit_btn": {"ru": "✏️ Изменить", "uz": "✏️ O‘zgartirish"},
+    "om_edit_ask": {
+        "ru": "Нажмите на текст выше, он скопируется. Вставьте его в поле ввода, исправьте как вам нужно "
+              "(добавьте или уберите что-то) и отправьте мне. Я верну готовый текст с кнопкой OLX.\n"
+              "Чтобы менять текст для всех объявлений сразу, есть «✏️ Мой текст собственнику» в «Фильтрах».",
+        "uz": "Yuqoridagi matnni bosing, u nusxalanadi. Uni yozish maydoniga qo‘ying, kerakli joyini tuzating "
+              "(nimanidir qo‘shing yoki olib tashlang) va menga yuboring. Men OLX tugmasi bilan tayyor matnni qaytaraman.\n"
+              "Barcha e’lonlar uchun matnni bir yo‘la o‘zgartirish uchun «Filtrlar»da «✏️ Egasiga mening matnim» bor.",
+    },
+    "om_edited": {"ru": "✉️ Ваш текст собственнику:", "uz": "✉️ Egasiga sizning matningiz:"},
     "om_tpl_long": {"ru": "Слишком длинно, до {n} символов.", "uz": "Juda uzun, {n} belgigacha."},
     "om_tpl_reset": {"ru": "Вернул стандартный текст.", "uz": "Standart matn qaytarildi."},
     "export_caption": {

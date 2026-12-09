@@ -24,24 +24,25 @@ PLACEHOLDERS = ("{детали}", "{объект}", "{район}", "{комна
 # «2-комнатную квартиру в Чиланзарском районе (54 м², этаж 3/9) за 60 000 у.е.»
 DEFAULT = {
     ("ru", "sale"): (
-        "Здравствуйте! Пишу по вашему объявлению на OLX: вы продаёте {детали}. Я риелтор, у нас есть "
-        "покупатели, которые ищут {такой} именно в этом районе. Можно договориться о просмотре? Если хотите, "
-        "поможем продать быстрее и без лишних хлопот. Когда вам удобно поговорить?"
+        "Здравствуйте! Пишу по вашему объявлению на OLX: вы продаёте {детали}. Я риелтор, работаю в этом "
+        "районе. Могу помочь продать быстрее: покажу объект своим клиентам и возьму на себя показы. "
+        "Если интересно, когда вам удобно поговорить?"
     ),
     ("ru", "rent"): (
-        "Здравствуйте! Пишу по вашему объявлению на OLX: вы сдаёте {детали}. Я риелтор, у нас есть клиенты, "
-        "которые хотят снять {такой} именно в этом районе. Можно договориться о просмотре? Поможем быстро "
-        "найти надёжных арендаторов. Когда вам удобно поговорить?"
+        "Здравствуйте! Пишу по вашему объявлению на OLX: вы сдаёте {детали}. Я риелтор, работаю в этом "
+        "районе. Могу помочь быстрее найти надёжных арендаторов: покажу объект своим клиентам и возьму на "
+        "себя показы. Если интересно, когда вам удобно поговорить?"
     ),
     ("uz", "sale"): (
-        "Assalomu alaykum! OLX dagi e’loningiz bo‘yicha yozyapman: {детали} sotayotgan ekansiz. Men rieltorman, "
-        "aynan shu hududda {такой} qidirayotgan xaridorlarimiz bor. Ko‘rishga kelsak bo‘ladimi? Xohlasangiz, "
-        "tezroq va qulay sotishga yordam beramiz. Qachon gaplashsak bo‘ladi?"
+        "Assalomu alaykum! OLX dagi e’loningiz bo‘yicha yozyapman: {детали} sotayotgan ekansiz. Men "
+        "rieltorman, shu hududda ishlayman. Tezroq sotishga yordam bera olaman: obyektni mijozlarimga "
+        "ko‘rsataman va ko‘rsatuvlarni o‘z zimmamga olaman. Qiziq bo‘lsa, qachon gaplashsak bo‘ladi?"
     ),
     ("uz", "rent"): (
         "Assalomu alaykum! OLX dagi e’loningiz bo‘yicha yozyapman: {детали} ijaraga berayotgan ekansiz. "
-        "Men rieltorman, aynan shu hududda {такой} ijaraga olmoqchi bo‘lgan mijozlarimiz bor. Ko‘rishga "
-        "kelsak bo‘ladimi? Ishonchli ijarachi topishga yordam beramiz. Qachon gaplashsak bo‘ladi?"
+        "Men rieltorman, shu hududda ishlayman. Ishonchli ijarachini tezroq topishga yordam bera olaman: "
+        "obyektni mijozlarimga ko‘rsataman va ko‘rsatuvlarni o‘z zimmamga olaman. Qiziq bo‘lsa, qachon "
+        "gaplashsak bo‘ladi?"
     ),
 }
 
