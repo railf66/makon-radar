@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS dilnoza (
     added_at TEXT,
     removed_at TEXT
 );
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+CREATE TABLE IF NOT EXISTS channels (
+    owner INTEGER,                  -- id агентства, а у человека без агентства минус его Telegram id
+    chat_id INTEGER,
+    title TEXT,
+    added_at TEXT,
+    PRIMARY KEY (owner, chat_id)
+);
 CREATE TABLE IF NOT EXISTS sent (
     user_id INTEGER, listing_id TEXT,
     PRIMARY KEY (user_id, listing_id)
@@ -123,6 +134,13 @@ class DB:
             await self.conn.execute("UPDATE users SET agency_id=? WHERE id=?", (agency_id, u["id"]))
         await self.conn.execute(
             "UPDATE users SET last_agency_id=agency_id WHERE last_agency_id IS NULL AND agency_id IS NOT NULL")
+
+        acols = {r[1] for r in await (await self.conn.execute("PRAGMA table_info(agencies)")).fetchall()}
+        if "signature" not in acols:
+            # Подпись к постам автопостинга: телефон, канал, название агентства
+            await self.conn.execute("ALTER TABLE agencies ADD COLUMN signature TEXT")
+        if "signature" not in cols:
+            await self.conn.execute("ALTER TABLE users ADD COLUMN signature TEXT")
 
         lcols = {r[1] for r in await (await self.conn.execute("PRAGMA table_info(listings)")).fetchall()}
         if "comm" not in lcols:
@@ -229,6 +247,29 @@ class DB:
         await self.conn.execute("DELETE FROM agencies WHERE id=?", (agency_id,))
         await self.conn.commit()
         return True
+
+    # --- настройки и каналы автопостинга ---
+    async def get_setting(self, key: str) -> str:
+        cur = await self.conn.execute("SELECT value FROM settings WHERE key=?", (key,))
+        row = await cur.fetchone()
+        return row[0] if row else ""
+
+    async def set_setting(self, key: str, value: str):
+        await self.conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)", (key, value))
+        await self.conn.commit()
+
+    async def channels(self, owner: int):
+        cur = await self.conn.execute("SELECT * FROM channels WHERE owner=? ORDER BY added_at", (owner,))
+        return [dict(r) for r in await cur.fetchall()]
+
+    async def add_channel(self, owner: int, chat_id: int, title: str):
+        await self.conn.execute("INSERT OR REPLACE INTO channels (owner, chat_id, title, added_at) VALUES (?,?,?,?)",
+                                (owner, chat_id, title, now()))
+        await self.conn.commit()
+
+    async def remove_channel(self, owner: int, chat_id: int):
+        await self.conn.execute("DELETE FROM channels WHERE owner=? AND chat_id=?", (owner, chat_id))
+        await self.conn.commit()
 
     # --- объявления ---
     async def add_listing(self, item: dict) -> bool:

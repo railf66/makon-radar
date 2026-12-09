@@ -6,6 +6,7 @@ from aiogram.types import BotCommand
 
 from bot.config import config
 from bot.db import db
+from bot.autopost_handlers import router as autopost_router
 from bot.handlers import router
 from bot.i18n import COMMANDS
 from bot.dilnoza import dilnoza_loop
@@ -19,6 +20,8 @@ async def main():
     await db.connect()
     bot = Bot(config.bot_token)
     dp = Dispatcher()
+    # Автопостинг первым: в его режимах (ждём фото, текст поста) обычный текст не должен уходить админам
+    dp.include_router(autopost_router)
     dp.include_router(router)
     # Кнопка «Меню» у поля ввода: работает и на телефоне, и на компьютере
     for lang, code in (("ru", None), ("uz", "uz")):
