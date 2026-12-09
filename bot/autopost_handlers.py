@@ -12,7 +12,9 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from .autopost import MAX_PHOTOS, check_channel, compose, get_hook, publish, write_post
 from .db import db
 from .handlers import admin, authorized_user, menu_texts, trial_over
-from .i18n import T, t
+from .filters import format_listing
+from .i18n import T, district_name, t
+from .olx import fetch_offer
 
 log = logging.getLogger(__name__)
 router = Router()
@@ -304,6 +306,85 @@ async def publish_cb(cb: CallbackQuery):
         await cb.message.answer(t("ap_done", lang).format(ok=", ".join(ok)))
     if bad:
         await cb.message.answer(t("ap_failed", lang).format(bad=", ".join(bad)))
+
+
+# --- объявление с OLX → пост в канал агентства ---
+
+def listing_notes(item: dict, offer: dict | None) -> str:
+    """Заметки для поста из найденного объявления: наши поля плюс описание и параметры с OLX."""
+    lines = [item.get("title") or ""]
+    lines.append(f"Сделка: {t('deal_' + item['deal'], 'ru')}, тип: {t('ptype_' + item['ptype'], 'ru')}")
+    if item.get("district"):
+        lines.append(f"Район: {district_name(item['district'], 'ru')}")
+    elif item.get("district_raw"):
+        lines.append(f"Район: {item['district_raw']}")
+    for key, label in (("rooms", "Комнат"), ("area", "Площадь, м²"), ("floor", "Этаж"), ("price_text", "Цена")):
+        if item.get(key):
+            lines.append(f"{label}: {item[key]:g}" if isinstance(item[key], float) else f"{label}: {item[key]}")
+    if offer:
+        lines += offer["params"]
+        if offer["description"]:
+            lines.append("Описание: " + offer["description"])
+    return "\n".join(lines)
+
+
+@router.callback_query(F.data.startswith("apo:"))
+async def listing_to_channel(cb: CallbackQuery):
+    """«📢 В мой канал» под объявлением: сначала спрашиваем, согласен ли хозяин."""
+    if not (user := await cb_user(cb)):
+        return
+    lang, lid = user["lang"], cb.data.split(":", 1)[1]
+    if not await db.channels(owner_of(user)):
+        await cb.answer(t("ap_no_channels", lang), show_alert=True)
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[[btn(t("apo_yes", lang), f"apoy:{lid}"), btn(t("apo_no", lang), "apon")]])
+    await cb.message.answer(t("apo_ask", lang), reply_markup=kb,
+                            reply_to_message_id=cb.message.message_id, allow_sending_without_reply=True)
+    await cb.answer()
+
+
+@router.callback_query(F.data == "apon")
+async def listing_no_consent(cb: CallbackQuery):
+    user = await db.get_user(cb.from_user.id)
+    lang = user["lang"] if user else "ru"
+    try:
+        await cb.message.edit_text(t("apo_no_text", lang))
+    except Exception:
+        pass
+    await cb.answer()
+
+
+@router.callback_query(F.data.startswith("apoy:"))
+async def listing_consent(cb: CallbackQuery, state: FSMContext):
+    if not (user := await cb_user(cb)):
+        return
+    lang = user["lang"]
+    item = await db.get_listing(cb.data.split(":", 1)[1])
+    if not item:
+        await cb.answer(t("ap_expired", lang), show_alert=True)
+        return
+    await cb.answer()
+    await state.clear()
+    try:
+        await cb.message.edit_text(t("ap_writing", lang))
+    except Exception:
+        pass
+    offer = await fetch_offer(item["id"])
+    notes = listing_notes(item, offer)
+    post = await write_post(notes, from_olx=True)
+    # Без оформления не выкладываем сырой текст собственника: там могут быть его слова и контакты
+    fallback = format_listing(item, "ru").replace("<b>", "").replace("</b>", "")
+    fallback = "\n".join(line for line in fallback.split("\n") if not line.startswith("👤") and not line.startswith("🏢 Посредник"))
+    photos = (offer or {}).get("photos") or ([item["photo"]] if item.get("photo") else [])
+    DRAFTS[user["id"]] = {"photos": list(enumerate(photos)), "texts": [notes], "acked": True,
+                          "post": compose(post, fallback, signature_of(user))}
+    try:
+        await cb.message.delete()
+    except Exception:
+        pass
+    if not post:
+        await cb.message.answer(t("ap_plain", lang))
+    await show_preview(cb.message, user, DRAFTS[user["id"]])
 
 
 # --- админ: ссылка на сценарий Make ---

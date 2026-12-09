@@ -37,16 +37,22 @@ PROMPT = """Ты пишешь посты для Telegram-канала агент
 
 Ответь только JSON без пояснений: {"uz": "текст на узбекском", "ru": "текст на русском"}"""
 
+# Добавка, когда пост делаем из чужого объявления с OLX (хозяин согласен, объект ведёт агентство)
+OLX_NOTE = """
+Заметки взяты из объявления собственника на OLX, хозяин согласился, чтобы объект продавало агентство.
+Не пиши имя, телефон, ссылки и слова собственника о себе («продаю сам», «без посредников» и т. п.):
+связываться будут с агентством, его контакт стоит в подписи. Не упоминай OLX."""
+
 
 async def get_hook() -> str:
     return await db.get_setting("autopost_hook") or config.autopost_webhook
 
 
-def build_payload(notes: str) -> str:
+def build_payload(notes: str, from_olx: bool = False) -> str:
     return json.dumps({
         "model": config.autopost_model,
         "max_tokens": 1500,
-        "system": PROMPT,
+        "system": PROMPT + (OLX_NOTE if from_olx else ""),
         "messages": [{"role": "user", "content": f"Заметки агента:\n{notes}"}],
     }, ensure_ascii=False)
 
@@ -64,14 +70,14 @@ def parse_reply(text: str) -> dict | None:
     return {"uz": uz, "ru": ru} if uz and ru else None
 
 
-async def write_post(notes: str) -> dict | None:
+async def write_post(notes: str, from_olx: bool = False) -> dict | None:
     """Пост на двух языках или None, если сценарий не настроен или не ответил."""
     hook = await get_hook()
     if not hook:
         return None
     try:
         async with aiohttp.ClientSession() as s:
-            async with s.post(hook, json={"payload": build_payload(notes)},
+            async with s.post(hook, json={"payload": build_payload(notes, from_olx)},
                               timeout=aiohttp.ClientTimeout(total=120)) as r:
                 text = await r.text()
                 if r.status >= 400:
@@ -98,8 +104,18 @@ def compose(post: dict | None, notes: str, signature: str) -> str:
 
 
 async def publish(bot: Bot, chat_id: int, photos: list[str], text: str):
-    """Фото альбомом с текстом в подписи. Длинный текст отдельным сообщением после альбома."""
-    photos = photos[:MAX_PHOTOS]
+    """Фото альбомом с текстом в подписи. Длинный текст отдельным сообщением после альбома.
+    Если Telegram не принял фото (например, ссылку OLX), публикуем без них."""
+    try:
+        await _publish(bot, chat_id, photos[:MAX_PHOTOS], text)
+    except TelegramBadRequest as e:
+        if not photos:
+            raise
+        log.warning("Автопостинг: фото не приняты (%s), публикую текстом", e)
+        await bot.send_message(chat_id, text)
+
+
+async def _publish(bot: Bot, chat_id: int, photos: list[str], text: str):
     if not photos:
         await bot.send_message(chat_id, text)
         return

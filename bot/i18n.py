@@ -238,6 +238,17 @@ T = {
     "ap_done": {"ru": "✅ Опубликовано: {ok}", "uz": "✅ Joylandi: {ok}"},
     "ap_failed": {"ru": "❌ Не получилось: {bad}. Проверьте, что бот всё ещё администратор.",
                   "uz": "❌ Bo‘lmadi: {bad}. Bot hali ham administrator ekanini tekshiring."},
+    "apo_btn": {"ru": "📢 В мой канал", "uz": "📢 Kanalimga"},
+    "apo_ask": {
+        "ru": "Хозяин согласен, чтобы вы выложили его объект в своём канале? Публикуйте только с его согласия.",
+        "uz": "Uy egasi obyektini kanalingizga joylashingizga rozimi? Faqat uning roziligi bilan joylang.",
+    },
+    "apo_yes": {"ru": "✅ Да, согласен", "uz": "✅ Ha, rozi"},
+    "apo_no": {"ru": "❌ Пока нет", "uz": "❌ Hozircha yo‘q"},
+    "apo_no_text": {
+        "ru": "Хорошо. Сначала договоритесь с хозяином (кнопка «✉️ Собственнику» даст готовый текст), потом нажмите «📢 В мой канал» ещё раз.",
+        "uz": "Yaxshi. Avval uy egasi bilan kelishing («✉️ Egasiga» tugmasi tayyor matn beradi), keyin «📢 Kanalimga»ni yana bosing.",
+    },
     "ap_expired": {"ru": "Черновик не найден, начните заново: «➕ Новый объект».",
                    "uz": "Qoralama topilmadi, qaytadan boshlang: «➕ Yangi obyekt»."},
     # --- тарифы и оплата ---
