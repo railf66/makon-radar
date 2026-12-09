@@ -46,9 +46,17 @@ async def auto_dilnoza(user: dict, item: dict) -> bool:
     return await push_listing(item, user.get("name") or str(user["id"]))
 
 
+def owner_kb(item: dict, lang: str, edit: bool = True) -> InlineKeyboardMarkup:
+    """Под текстом собственнику: открыть объявление и «✏️ Изменить» (поправить текст перед отправкой)."""
+    row = [InlineKeyboardButton(text=t("open", lang), url=item["url"])]
+    if edit:
+        row.append(btn(t("om_edit_btn", lang), f"ome:{item['id']}"))
+    return InlineKeyboardMarkup(inline_keyboard=[row])
+
+
 async def send_owner_text(bot: Bot, user: dict, item: dict, reply_to: int | None = None):
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t("open", user["lang"]), url=item["url"])]])
-    await bot.send_message(user["id"], owner_message(item, user), parse_mode="HTML", reply_markup=kb,
+    await bot.send_message(user["id"], owner_message(item, user), parse_mode="HTML",
+                           reply_markup=owner_kb(item, user["lang"]),
                            reply_to_message_id=reply_to, allow_sending_without_reply=True)
 
 

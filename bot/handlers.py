@@ -19,7 +19,7 @@ from .filters import format_listing, matches
 from .olx import COMM_KINDS
 from .i18n import DISTRICTS, T, district_name, t
 from .owner_msg import DEFAULT as OWNER_DEFAULT, TPL_MAX, next_mode
-from .sender import send_listing, send_owner_text
+from .sender import owner_kb, send_listing, send_owner_text
 from .similar import similar
 
 router = Router()
@@ -29,6 +29,7 @@ class S(StatesGroup):
     code = State()
     price = State()
     tpl = State()
+    om_edit = State()
 
 
 def btn(text, data):
@@ -519,7 +520,8 @@ async def toggle_dz_auto(cb: CallbackQuery):
 @router.callback_query(F.data == "om_tpl")
 async def ask_owner_tpl(cb: CallbackQuery, state: FSMContext):
     user = await db.get_user(cb.from_user.id)
-    current = user["filters"].get("owner_tpl") or OWNER_DEFAULT[(user["lang"], "sale")]
+    current = user["filters"].get("owner_tpl") or OWNER_DEFAULT[(user["lang"], "sale")].replace(
+        "{такой}", "shunday kvartirani" if user["lang"] == "uz" else "такую квартиру")
     await state.set_state(S.tpl)
     await cb.message.answer(t("om_tpl_ask", user["lang"]).replace("{current}", escape(current)), parse_mode="HTML")
     await cb.answer()
@@ -562,6 +564,40 @@ async def owner_msg_btn(cb: CallbackQuery):
         return
     await send_owner_text(cb.bot, user, item, reply_to=cb.message.message_id if cb.message else None)
     await cb.answer()
+
+
+@router.callback_query(F.data.startswith("ome:"))
+async def owner_msg_edit(cb: CallbackQuery, state: FSMContext):
+    """«✏️ Изменить» под текстом собственнику: агент присылает исправленный текст, бот возвращает его готовым."""
+    user = await db.get_user(cb.from_user.id)
+    if not user or not user["authorized"] or trial_over(user):
+        await cb.answer()
+        return
+    await state.set_state(S.om_edit)
+    await state.update_data(om_listing=cb.data.split(":", 1)[1])
+    await cb.message.answer(t("om_edit_ask", user["lang"]))
+    await cb.answer()
+
+
+@router.message(S.om_edit)
+async def owner_msg_edited(msg: Message, state: FSMContext):
+    user = await db.get_user(msg.from_user.id)
+    lang = user["lang"]
+    text = (msg.text or "").strip()
+    if not text:
+        return
+    if text.startswith("/") or any(text in menu_texts(k) for k in T if k.startswith("menu_")):
+        await state.clear()  # нажали кнопку меню: выходим, ничего не делаем
+        return
+    if len(text) > 3000:
+        await msg.answer(t("om_tpl_long", lang).format(n=3000))
+        return
+    data = await state.get_data()
+    await state.clear()
+    item = await db.get_listing(data.get("om_listing", ""))
+    kb = owner_kb(item, lang) if item else None
+    await msg.answer(f"{t('om_edited', lang)}\n\n<code>{escape(text)}</code>\n\n{t('om_hint', lang)}",
+                     parse_mode="HTML", reply_markup=kb)
 
 
 @router.callback_query(F.data == "price")
