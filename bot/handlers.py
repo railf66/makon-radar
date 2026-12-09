@@ -1,4 +1,5 @@
 import re
+from html import escape
 from datetime import date, timedelta
 
 from aiogram import F, Router
@@ -17,7 +18,8 @@ from .export import build_excel
 from .filters import format_listing, matches
 from .olx import COMM_KINDS
 from .i18n import DISTRICTS, T, district_name, t
-from .sender import send_listing
+from .owner_msg import DEFAULT as OWNER_DEFAULT, TPL_MAX, next_mode
+from .sender import send_listing, send_owner_text
 from .similar import similar
 
 router = Router()
@@ -26,6 +28,7 @@ router = Router()
 class S(StatesGroup):
     code = State()
     price = State()
+    tpl = State()
 
 
 def btn(text, data):
@@ -71,8 +74,13 @@ def filters_kb(user):
         [btn(f"📍 {t('f_districts', lang)}: {districts}", "districts")],
         [btn(f"💰 {t('f_price', lang)}: {price}", "price")],
         [btn(mark(f["owner_only"], t("f_owner", lang)), "owner")],
-        [btn(t("done", lang), "done")],
+        [btn(f"{t('f_om', lang)}: {t('om_' + f.get('owner_msg', 'pick'), lang)}", "om_mode")],
     ]
+    if f.get("owner_msg", "pick") != "off":
+        rows.append([btn(t("f_om_tpl", lang), "om_tpl")])
+    if config.can_dilnoza(user["id"]):
+        rows.append([btn(mark(f.get("dz_auto"), t("f_dz_auto", lang)), "dz_auto")])
+    rows.append([btn(t("done", lang), "done")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -482,6 +490,77 @@ async def toggle_owner(cb: CallbackQuery):
     user["filters"]["owner_only"] = not user["filters"]["owner_only"]
     await db.update_user(cb.from_user.id, filters=user["filters"])
     await cb.message.edit_reply_markup(reply_markup=filters_kb(user))
+    await cb.answer()
+
+
+# --- сообщение собственнику ---
+
+@router.callback_query(F.data == "om_mode")
+async def toggle_owner_msg(cb: CallbackQuery):
+    user = await db.get_user(cb.from_user.id)
+    user["filters"]["owner_msg"] = next_mode(user["filters"].get("owner_msg", "pick"))
+    await db.update_user(cb.from_user.id, filters=user["filters"])
+    await cb.message.edit_reply_markup(reply_markup=filters_kb(user))
+    await cb.answer(t("om_mode_info", user["lang"]), show_alert=True)
+
+
+@router.callback_query(F.data == "dz_auto")
+async def toggle_dz_auto(cb: CallbackQuery):
+    user = await db.get_user(cb.from_user.id)
+    if not config.can_dilnoza(cb.from_user.id):
+        await cb.answer()
+        return
+    user["filters"]["dz_auto"] = not user["filters"].get("dz_auto")
+    await db.update_user(cb.from_user.id, filters=user["filters"])
+    await cb.message.edit_reply_markup(reply_markup=filters_kb(user))
+    await cb.answer()
+
+
+@router.callback_query(F.data == "om_tpl")
+async def ask_owner_tpl(cb: CallbackQuery, state: FSMContext):
+    user = await db.get_user(cb.from_user.id)
+    current = user["filters"].get("owner_tpl") or OWNER_DEFAULT[(user["lang"], "sale")]
+    await state.set_state(S.tpl)
+    await cb.message.answer(t("om_tpl_ask", user["lang"]).replace("{current}", escape(current)), parse_mode="HTML")
+    await cb.answer()
+
+
+@router.message(S.tpl)
+async def set_owner_tpl(msg: Message, state: FSMContext):
+    user = await db.get_user(msg.from_user.id)
+    lang = user["lang"]
+    text = (msg.text or "").strip()
+    if not text:
+        return
+    if text.startswith("/") or any(text in menu_texts(k) for k in T if k.startswith("menu_")):
+        await state.clear()  # нажали кнопку меню вместо текста: выходим без сохранения
+        await msg.answer(t("filters_title", lang), reply_markup=filters_kb(user))
+        return
+    if text == "0":
+        user["filters"]["owner_tpl"] = ""
+        await msg.answer(t("om_tpl_reset", lang))
+    elif len(text) > TPL_MAX:
+        await msg.answer(t("om_tpl_long", lang).format(n=TPL_MAX))
+        return
+    else:
+        user["filters"]["owner_tpl"] = text
+        await msg.answer(t("saved", lang))
+    await db.update_user(msg.from_user.id, filters=user["filters"])
+    await state.clear()
+    await msg.answer(t("filters_title", lang), reply_markup=filters_kb(user))
+
+
+@router.callback_query(F.data.startswith("om:"))
+async def owner_msg_btn(cb: CallbackQuery):
+    user = await db.get_user(cb.from_user.id)
+    if not user or not user["authorized"] or trial_over(user):
+        await cb.answer()
+        return
+    item = await db.get_listing(cb.data.split(":", 1)[1])
+    if not item:
+        await cb.answer(t("no_results", user["lang"]), show_alert=True)
+        return
+    await send_owner_text(cb.bot, user, item, reply_to=cb.message.message_id if cb.message else None)
     await cb.answer()
 
 

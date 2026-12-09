@@ -149,6 +149,7 @@ def parse_offer(offer: dict, section: dict) -> dict:
         "district": district,
         "district_raw": district_raw,
         "is_owner": 1 if detect_owner(offer) else 0,
+        "seller_id": str((offer.get("user") or {}).get("id") or "") or None,
         "photo": photo,
         "created_at": offer.get("created_time") or offer.get("last_refresh_time"),
     }

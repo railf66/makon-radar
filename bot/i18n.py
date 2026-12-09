@@ -128,6 +128,33 @@ T = {
               "uz": "Dilnozaga yuborildi, endi u bu obyektni biladi"},
     "dz_fail": {"ru": "Не получилось передать, попробуйте позже",
                 "uz": "Yuborib bo‘lmadi, keyinroq urinib ko‘ring"},
+    "f_dz_auto": {"ru": "⭐ Объекты собственников сразу Дильнозе", "uz": "⭐ Egasidan obyektlar darhol Dilnozaga"},
+    # --- сообщение собственнику ---
+    "f_om": {"ru": "✉️ Собственнику", "uz": "✉️ Egasiga xabar"},
+    "om_off": {"ru": "выкл", "uz": "o‘chiq"},
+    "om_pick": {"ru": "выборочно", "uz": "tanlab"},
+    "om_auto": {"ru": "авто", "uz": "avto"},
+    "om_mode_info": {
+        "ru": "Сообщение собственнику: выкл → выборочно (кнопка «✉️ Собственнику» под объявлением) → авто (текст приходит сразу после каждого объявления собственника).",
+        "uz": "Egasiga xabar: o‘chiq → tanlab (e’lon ostida «✉️ Egasiga» tugmasi) → avto (har bir egasidan e’londan keyin matn darhol keladi).",
+    },
+    "om_btn": {"ru": "✉️ Собственнику", "uz": "✉️ Egasiga"},
+    "f_om_tpl": {"ru": "✏️ Мой текст собственнику", "uz": "✏️ Egasiga mening matnim"},
+    "om_head": {"ru": "✉️ Текст собственнику:", "uz": "✉️ Egasiga matn:"},
+    "om_hint": {
+        "ru": "Нажмите на текст, он скопируется. Затем «Открыть на OLX» → «Написать» и вставьте.",
+        "uz": "Matnni bosing, u nusxalanadi. Keyin «OLX da ochish» → «Yozish» va joylashtiring.",
+    },
+    "om_tpl_ask": {
+        "ru": "Сейчас собственнику уходит такой текст:\n\n<code>{current}</code>\n\n"
+              "Отправьте свой текст одним сообщением. Можно вставить {объект}, {район}, {цена}: бот подставит данные "
+              "объявления. Добавьте своё имя и название агентства.\nОтправьте 0, чтобы вернуть стандартный текст.",
+        "uz": "Hozir egasiga shunday matn ketadi:\n\n<code>{current}</code>\n\n"
+              "O‘z matningizni bitta xabar bilan yuboring. {объект}, {район}, {цена} qo‘yish mumkin: bot e’lon "
+              "ma’lumotlarini qo‘yadi. Ismingiz va agentlik nomini qo‘shing.\nStandart matnga qaytish uchun 0 yuboring.",
+    },
+    "om_tpl_long": {"ru": "Слишком длинно, до {n} символов.", "uz": "Juda uzun, {n} belgigacha."},
+    "om_tpl_reset": {"ru": "Вернул стандартный текст.", "uz": "Standart matn qaytarildi."},
     "export_caption": {
         "ru": "Объявления за 7 дней по вашим фильтрам",
         "uz": "Filtrlaringiz bo‘yicha 7 kunlik e’lonlar",

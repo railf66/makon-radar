@@ -39,6 +39,14 @@ async def notify_admins(bot: Bot, text: str):
             log.exception("Не смог написать админу %s", admin_id)
 
 
+async def check_seller(item: dict):
+    """«Частное лицо» с несколькими разными объявлениями — на деле посредник."""
+    n = config.agent_min_listings
+    if n and item.get("is_owner") and item.get("seller_id") and await db.seller_count(item["seller_id"]) >= n:
+        item["is_owner"] = 0
+        await db.mark_agent(item["seller_id"])
+
+
 async def poll_once(bot: Bot, notify: bool = True) -> int:
     items, errors = await fetch_all()
     if not items:
@@ -47,6 +55,11 @@ async def poll_once(bot: Bot, notify: bool = True) -> int:
     log.info("OLX: получено %s, новых %s, ошибок разделов %s", len(items), len(new), len(errors))
     if not notify:
         return len(new)
+    for item in new:
+        try:
+            await check_seller(item)
+        except Exception:
+            log.exception("Не проверил продавца %s", item.get("id"))
     duplicates = set()
     for item in new:
         try:
