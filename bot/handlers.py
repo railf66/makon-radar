@@ -519,7 +519,8 @@ async def toggle_dz_auto(cb: CallbackQuery):
 @router.callback_query(F.data == "om_tpl")
 async def ask_owner_tpl(cb: CallbackQuery, state: FSMContext):
     user = await db.get_user(cb.from_user.id)
-    current = user["filters"].get("owner_tpl") or OWNER_DEFAULT[(user["lang"], "sale")]
+    current = user["filters"].get("owner_tpl") or OWNER_DEFAULT[(user["lang"], "sale")].replace(
+        "{такой}", "shunday kvartirani" if user["lang"] == "uz" else "такую квартиру")
     await state.set_state(S.tpl)
     await cb.message.answer(t("om_tpl_ask", user["lang"]).replace("{current}", escape(current)), parse_mode="HTML")
     await cb.answer()
