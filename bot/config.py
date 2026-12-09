@@ -44,6 +44,9 @@ class Config:
     olx_enabled: bool = os.getenv("OLX_ENABLED", "1") == "1"
     poll_interval: int = int(os.getenv("POLL_INTERVAL", "600"))
     fresh_hours: int = int(os.getenv("FRESH_HOURS", "48"))
+    # У кого столько объявлений за 30 дней и больше, тот посредник, даже если OLX пишет «частное лицо».
+    # 0 = не проверять
+    agent_min_listings: int = int(os.getenv("AGENT_MIN_LISTINGS", "3"))
     uzs_per_usd: float = float(os.getenv("UZS_PER_USD", "12800"))
     db_path: str = os.getenv("DB_PATH", "data/bot.db")
     # Ссылка на вебхук Make для секретаря Дильнозы (пусто = кнопки «Дильнозе» нет)

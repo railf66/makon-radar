@@ -16,6 +16,9 @@ DEFAULT_FILTERS = {
     "districts": [],   # ключи из i18n.DISTRICTS
     "owner_only": False,
     "comm": [],        # виды коммерции: ["ground", "building", "bc"], [] = любые
+    "owner_msg": "pick",  # сообщение собственнику: off | pick (по кнопке) | auto (сразу)
+    "owner_tpl": "",      # своё сообщение собственнику, пусто = стандартное
+    "dz_auto": False,     # объекты собственников сразу в каталог Дильнозы
 }
 
 SCHEMA = """
@@ -125,6 +128,10 @@ class DB:
         if "comm" not in lcols:
             # Виды коммерции через запятую: ground (1 этаж), building (здание), bc (бизнес-центр)
             await self.conn.execute("ALTER TABLE listings ADD COLUMN comm TEXT")
+        if "seller_id" not in lcols:
+            # id продавца на OLX: у кого много объявлений, тот скорее посредник
+            await self.conn.execute("ALTER TABLE listings ADD COLUMN seller_id TEXT")
+        await self.conn.execute("CREATE INDEX IF NOT EXISTS idx_listings_seller ON listings(seller_id)")
 
     async def close(self):
         if self.conn:
@@ -229,10 +236,10 @@ class DB:
         cur = await self.conn.execute(
             """INSERT OR IGNORE INTO listings
             (id, deal, ptype, title, url, price_usd, price_text, rooms, area, floor,
-             district, district_raw, is_owner, photo, created_at, first_seen, comm)
+             district, district_raw, is_owner, photo, created_at, first_seen, comm, seller_id)
             VALUES (:id,:deal,:ptype,:title,:url,:price_usd,:price_text,:rooms,:area,:floor,
-                    :district,:district_raw,:is_owner,:photo,:created_at,:first_seen,:comm)""",
-            {"comm": "", **item, "first_seen": now()},
+                    :district,:district_raw,:is_owner,:photo,:created_at,:first_seen,:comm,:seller_id)""",
+            {"comm": "", "seller_id": None, **item, "first_seen": now()},
         )
         await self.conn.commit()
         return cur.rowcount > 0
@@ -242,7 +249,26 @@ class DB:
         row = await cur.fetchone()
         return dict(row) if row else None
 
+    async def seller_count(self, seller_id: str, days: int = 30) -> int:
+        """Сколько разных объявлений этого продавца мы видели за последние дни.
+        Одно и то же объявление, выложенное заново, считаем один раз (по заголовку)."""
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        cur = await self.conn.execute(
+            "SELECT COUNT(DISTINCT LOWER(TRIM(title))) FROM listings WHERE seller_id=? AND first_seen>=?",
+            (seller_id, since))
+        return (await cur.fetchone())[0]
+
+    async def mark_agent(self, seller_id: str):
+        """Все объявления этого продавца помечаем как посреднические."""
+        await self.conn.execute("UPDATE listings SET is_owner=0 WHERE seller_id=?", (seller_id,))
+        await self.conn.commit()
+
     # --- объекты у Дильнозы ---
+    async def in_dilnoza(self, listing_id: str) -> bool:
+        cur = await self.conn.execute(
+            "SELECT 1 FROM dilnoza WHERE listing_id=? AND removed_at IS NULL", (listing_id,))
+        return await cur.fetchone() is not None
+
     async def add_dilnoza(self, item: dict):
         await self.conn.execute(
             "INSERT OR REPLACE INTO dilnoza (listing_id, title, url, added_at, removed_at) VALUES (?,?,?,?,NULL)",

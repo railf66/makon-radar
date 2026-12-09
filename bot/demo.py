@@ -35,7 +35,7 @@ async def main():
             await db.add_listing(item)
             for u in users:
                 if matches(item, u["filters"]) and await db.mark_sent(u["id"], item["id"]):
-                    await send_listing(bot, u, item)
+                    await send_listing(bot, u, item, auto=False)
                     sent += 1
         print(f"Агентов: {len(users)}, отправлено: {sent}")
     finally:
