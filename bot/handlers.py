@@ -47,7 +47,7 @@ def main_kb(user):
         [KeyboardButton(text=t("menu_filters", lang)), KeyboardButton(text=t("menu_latest", lang))],
         [KeyboardButton(text=t("menu_export", lang)), KeyboardButton(text=pause)],
         [KeyboardButton(text=t("menu_team", lang)), KeyboardButton(text=t("menu_tariff", lang))],
-        [KeyboardButton(text=t("menu_lang", lang))],
+        [KeyboardButton(text=t("menu_post", lang)), KeyboardButton(text=t("menu_lang", lang))],
     ])
 
 

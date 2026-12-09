@@ -57,6 +57,10 @@ class Config:
     })
 
     # Как часто проверять, не сняты ли с OLX объекты Дильнозы, в часах
+    # Автопостинг: вебхук сценария Make, который пишет пост через Claude (лучше задать командой /autopost_hook,
+    # тогда ссылка хранится в базе, а не в файле), и модель Claude
+    autopost_webhook: str = os.getenv("AUTOPOST_WEBHOOK", "")
+    autopost_model: str = os.getenv("AUTOPOST_MODEL", "claude-sonnet-5-5")
     dilnoza_check_hours: int = int(os.getenv("DILNOZA_CHECK_HOURS", "24"))
 
     # --- Тарифы Makon Radar и оплата переводом на карту ---

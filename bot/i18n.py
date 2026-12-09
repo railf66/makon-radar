@@ -85,6 +85,7 @@ T = {
     "menu_pause": {"ru": "⏸ Пауза", "uz": "⏸ To‘xtatish"},
     "menu_resume": {"ru": "▶️ Включить рассылку", "uz": "▶️ Yuborishni yoqish"},
     "menu_lang": {"ru": "🌐 Язык", "uz": "🌐 Til"},
+    "menu_post": {"ru": "📢 Автопостинг", "uz": "📢 Avtopost"},
     "menu_tariff": {"ru": "💳 Тариф", "uz": "💳 Tarif"},
     "menu_shown": {"ru": "Меню внизу экрана 👇", "uz": "Menyu ekranning pastida 👇"},
     "paused": {"ru": "Рассылка на паузе.", "uz": "Yuborish to‘xtatildi."},
@@ -169,6 +170,76 @@ T = {
         "ru": "Объявления за 7 дней по вашим фильтрам",
         "uz": "Filtrlaringiz bo‘yicha 7 kunlik e’lonlar",
     },
+    # --- автопостинг ---
+    "ap_title": {
+        "ru": "📢 Автопостинг\nПришлите фото и описание объекта, и бот сделает пост на узбекском и русском и опубликует "
+              "его в ваших каналах.\n\nКаналы: {channels}\nПодпись: {signature}",
+        "uz": "📢 Avtopost\nObyekt rasmlari va tavsifini yuboring, bot o‘zbek va rus tilida post tayyorlab, kanallaringizga "
+              "joylaydi.\n\nKanallar: {channels}\nImzo: {signature}",
+    },
+    "ap_none": {"ru": "не подключены", "uz": "ulanmagan"},
+    "ap_no_sig": {"ru": "нет", "uz": "yo‘q"},
+    "ap_new": {"ru": "➕ Новый объект", "uz": "➕ Yangi obyekt"},
+    "ap_add_ch": {"ru": "🔗 Подключить канал", "uz": "🔗 Kanal ulash"},
+    "ap_sig_btn": {"ru": "✍️ Подпись к постам", "uz": "✍️ Post imzosi"},
+    "ap_del_ch": {"ru": "🗑 Отключить", "uz": "🗑 O‘chirish"},
+    "ap_ch_ask": {
+        "ru": "Как подключить канал или группу:\n1. Добавьте этого бота в канал администратором с правом «Публикация сообщений».\n"
+              "2. Перешлите сюда любой пост из канала или пришлите его адрес, например @my_channel.",
+        "uz": "Kanal yoki guruhni ulash:\n1. Ushbu botni kanalga «Xabarlarni joylash» huquqi bilan administrator qilib qo‘shing.\n"
+              "2. Kanaldan istalgan postni shu yerga uzating yoki manzilini yuboring, masalan @my_channel.",
+    },
+    "ap_ch_ok": {"ru": "✅ Канал «{title}» подключён.", "uz": "✅ «{title}» kanali ulandi."},
+    "ap_ch_not_found": {
+        "ru": "Не нашёл канал. Перешлите пост именно из канала или пришлите адрес вида @my_channel.",
+        "uz": "Kanal topilmadi. Postni aynan kanaldan uzating yoki @my_channel ko‘rinishidagi manzilni yuboring.",
+    },
+    "ap_ch_no_rights": {
+        "ru": "Бот не может публиковать в этом канале. Сделайте его администратором с правом «Публикация сообщений» и попробуйте ещё раз.",
+        "uz": "Bot bu kanalga joylay olmaydi. Uni «Xabarlarni joylash» huquqi bilan administrator qiling va qayta urinib ko‘ring.",
+    },
+    "ap_ch_removed": {"ru": "Канал отключён.", "uz": "Kanal o‘chirildi."},
+    "ap_sig_ask": {
+        "ru": "Пришлите подпись, которая будет внизу каждого поста. Например:\n📞 +998 90 123 45 67\n✈️ @agency_manager\n"
+              "Отправьте 0, чтобы убрать подпись.",
+        "uz": "Har bir post oxirida turadigan imzoni yuboring. Masalan:\n📞 +998 90 123 45 67\n✈️ @agency_manager\n"
+              "Imzoni olib tashlash uchun 0 yuboring.",
+    },
+    "ap_collect": {
+        "ru": "Пришлите фото объекта (до 10) и описание: район, ориентир, комнаты, площадь, этаж, ремонт, цена. "
+              "Можно несколькими сообщениями и на любом языке. Когда всё отправите, нажмите «Готово».",
+        "uz": "Obyekt rasmlarini (10 tagacha) va tavsifini yuboring: tuman, mo‘ljal, xonalar, maydon, qavat, ta’mir, narx. "
+              "Bir nechta xabar bilan va istalgan tilda yozish mumkin. Hammasini yuborgach, «Tayyor» tugmasini bosing.",
+    },
+    "ap_got": {"ru": "Принял. Пришлите ещё или нажмите «Готово».", "uz": "Qabul qildim. Yana yuboring yoki «Tayyor»ni bosing."},
+    "ap_ready": {"ru": "✅ Готово", "uz": "✅ Tayyor"},
+    "ap_cancel": {"ru": "❌ Отмена", "uz": "❌ Bekor qilish"},
+    "ap_cancelled": {"ru": "Отменено.", "uz": "Bekor qilindi."},
+    "ap_need_text": {
+        "ru": "Нужно описание объекта: район, комнаты, площадь, цена. Пришлите его текстом.",
+        "uz": "Obyekt tavsifi kerak: tuman, xonalar, maydon, narx. Uni matn bilan yuboring.",
+    },
+    "ap_writing": {"ru": "✍️ Пишу пост, это займёт до минуты…", "uz": "✍️ Post yozyapman, bir daqiqagacha vaqt oladi…"},
+    "ap_plain": {
+        "ru": "Не получилось оформить пост автоматически, поэтому в посте ваш текст как есть. Его можно изменить.",
+        "uz": "Postni avtomatik tayyorlab bo‘lmadi, shuning uchun postda matningiz o‘zgarishsiz. Uni o‘zgartirish mumkin.",
+    },
+    "ap_preview": {"ru": "👆 Так будет выглядеть пост.", "uz": "👆 Post shunday ko‘rinadi."},
+    "ap_publish": {"ru": "📢 Опубликовать", "uz": "📢 Joylash"},
+    "ap_edit": {"ru": "✏️ Изменить текст", "uz": "✏️ Matnni o‘zgartirish"},
+    "ap_edit_ask": {
+        "ru": "Нажмите на текст поста выше, чтобы скопировать, исправьте и пришлите мне целиком.",
+        "uz": "Nusxalash uchun yuqoridagi post matnini bosing, tuzating va menga to‘liq yuboring.",
+    },
+    "ap_no_channels": {
+        "ru": "Каналы ещё не подключены. Подключите канал, и пост можно будет опубликовать.",
+        "uz": "Kanallar hali ulanmagan. Kanalni ulang, shunda postni joylash mumkin bo‘ladi.",
+    },
+    "ap_done": {"ru": "✅ Опубликовано: {ok}", "uz": "✅ Joylandi: {ok}"},
+    "ap_failed": {"ru": "❌ Не получилось: {bad}. Проверьте, что бот всё ещё администратор.",
+                  "uz": "❌ Bo‘lmadi: {bad}. Bot hali ham administrator ekanini tekshiring."},
+    "ap_expired": {"ru": "Черновик не найден, начните заново: «➕ Новый объект».",
+                   "uz": "Qoralama topilmadi, qaytadan boshlang: «➕ Yangi obyekt»."},
     # --- тарифы и оплата ---
     "level_lite": {"ru": "Лайт", "uz": "Layt"},
     "level_standard": {"ru": "Стандарт", "uz": "Standart"},
@@ -264,8 +335,10 @@ def district_name(key: str, lang: str) -> str:
 COMMANDS = {
     "ru": [("menu", "Показать меню"), ("filters", "Фильтры"), ("latest", "Последние объявления"),
            ("export", "Выгрузка в Excel"), ("pause", "Пауза / включить рассылку"), ("team", "Моя команда"),
-           ("lang", "Язык"), ("tariff", "Тариф и оплата"), ("start", "Начать заново")],
+           ("lang", "Язык"), ("tariff", "Тариф и оплата"), ("post", "Автопостинг в канал"),
+           ("start", "Начать заново")],
     "uz": [("menu", "Menyuni ko‘rsatish"), ("filters", "Filtrlar"), ("latest", "So‘nggi e’lonlar"),
            ("export", "Excelga yuklash"), ("pause", "To‘xtatish / yoqish"), ("team", "Jamoam"), ("lang", "Til"),
-           ("tariff", "Tarif va to‘lov"), ("start", "Qaytadan boshlash")],
+           ("tariff", "Tarif va to‘lov"), ("post", "Kanalga avtopost"),
+           ("start", "Qaytadan boshlash")],
 }
