@@ -1,3 +1,4 @@
+import asyncio
 import re
 from html import escape
 from datetime import date, timedelta
@@ -230,7 +231,9 @@ def who_text(tg_user) -> str:
 @router.message(CommandStart())
 async def start(msg: Message, state: FSMContext):
     await state.clear()
-    await db.ensure_user(msg.from_user.id, msg.from_user.full_name)
+    if not await db.get_user(msg.from_user.id):
+        await db.ensure_user(msg.from_user.id, msg.from_user.full_name)
+        await db.log(msg.from_user.id, "start")
     if msg.from_user.username:
         await db.update_user(msg.from_user.id, username=msg.from_user.username)
     await msg.answer(t("choose_lang", "ru"), reply_markup=lang_kb())
@@ -264,8 +267,8 @@ async def set_lang(cb: CallbackQuery, state: FSMContext):
 
 @router.message(S.code)
 async def check_code(msg: Message, state: FSMContext):
-    user = await db.get_user(msg.from_user.id)
-    if user and user["authorized"]:  # уже подключён (например, оплатил тариф без кода)
+    user = await db.ensure_user(msg.from_user.id, msg.from_user.full_name)
+    if user["authorized"]:  # уже подключён (например, оплатил тариф без кода)
         await state.clear()
         await msg.answer(t("welcome", user["lang"]), reply_markup=main_kb(user))
         return
@@ -280,9 +283,7 @@ async def check_code(msg: Message, state: FSMContext):
             # Код с визитки: пробный период только после одобрения админом,
             # чтобы сотрудники одного агентства не брали пробные периоды по очереди
             await state.clear()
-            await db.update_user(msg.from_user.id, pending=1)
-            await msg.answer(t("trial_pending", lang))
-            await ask_approval(msg.bot, msg.from_user)
+            await request_trial(msg.bot, msg.from_user)
             return
         # Новое агентство с пробным периодом, этот человек в нём первый
         until = None if is_admin else (date.today() + timedelta(days=config.trial_days)).isoformat()
@@ -290,6 +291,7 @@ async def check_code(msg: Message, state: FSMContext):
     else:
         agency = await db.agency_by_code(text)
         if not agency:
+            await db.log(msg.from_user.id, "bad_code", text)
             await msg.answer(t("bad_code", lang))
             return
         limit = config.seat_limit(agency)
@@ -305,6 +307,8 @@ async def check_code(msg: Message, state: FSMContext):
     await db.update_user(msg.from_user.id, authorized=1, trial_warned=0, pending=0,
                          agency_id=agency["id"] if agency else None)
     user = await db.get_user(msg.from_user.id)
+    if agency:
+        await db.log(msg.from_user.id, "joined", f"«{agency['name']}» №{agency['id']}")
     if agency and agency["code"] == text:
         await msg.answer(t("joined", lang).format(name=agency["name"]))
     elif agency:
@@ -314,13 +318,90 @@ async def check_code(msg: Message, state: FSMContext):
     await msg.answer(t("filters_title", lang), reply_markup=filters_kb(user))
 
 
-async def ask_approval(bot, tg_user):
+async def auto_trial_on() -> bool:
+    """Одобрять ли пробный период новым людям без админа. Переключается командой /auto."""
+    return await db.get_setting("auto_trial") != "0"
+
+
+# Код, отправленный несколько раз подряд, не должен создать несколько агентств или заявок
+_grant_lock = asyncio.Lock()
+_request_lock = asyncio.Lock()
+
+
+async def grant_trial(bot, user_id: int, days: int, kind: str) -> tuple[dict | None, bool]:
+    """Даёт пробный период: агентство, код для коллег, меню. (None, False) — человек уже подключён.
+    Второе значение — дошли ли до человека сообщения."""
+    async with _grant_lock:
+        user = await db.get_user(user_id)
+        if not user or user["authorized"]:
+            return None, False
+        until = (date.today() + timedelta(days=days)).isoformat()
+        agency = await db.create_agency(user["name"], until)
+        await db.update_user(user_id, authorized=1, active=1, pending=0, trial_warned=0, agency_id=agency["id"])
+    await db.log(user_id, kind, f"{days} дн., до {fmt_date(until)}, агентство №{agency['id']}")
+    user, lang = await db.get_user(user_id), user["lang"]
+    try:
+        await bot.send_message(user_id, t("trial_started", lang).format(date=fmt_date(until)))
+        await bot.send_message(user_id, t("team_code", lang).format(code=agency["code"]))
+        await bot.send_message(user_id, t("welcome", lang), reply_markup=main_kb(user))
+        await bot.send_message(user_id, t("filters_title", lang), reply_markup=filters_kb(user))
+    except Exception:
+        return agency, False
+    return agency, True
+
+
+async def request_trial(bot, tg_user):
+    async with _request_lock:
+        await _request_trial(bot, tg_user)
+
+
+async def _request_trial(bot, tg_user):
+    """Введён код с визитки: нового человека подключаем сразу, о похожем на повторного спрашиваем админа."""
+    user = await db.get_user(tg_user.id)
+    if user["authorized"]:  # второй такой же код пришёл, пока обрабатывался первый
+        await bot.send_message(tg_user.id, t("already_in", user["lang"]))
+        return
     if getattr(tg_user, "username", None):
         await db.update_user(tg_user.id, username=tg_user.username)
-    user = await db.get_user(tg_user.id)
     note = await history_note(user)
     sim = await similar_note(tg_user)
+    auto = await auto_trial_on()
+    limit_hit = auto and await db.count_events("trial_auto") >= config.trial_auto_max
+    if auto and not note and not sim and not limit_hit:
+        agency, delivered = await grant_trial(bot, tg_user.id, config.trial_days, "trial_auto")
+        if not agency:
+            return
+        text = (f"🆕 Новый человек подключён автоматически: {who_text(tg_user)}, id {tg_user.id}.\n"
+                f"Пробный период до {fmt_date(agency['until'])}, агентство №{agency['id']}. "
+                "Раньше его не было, похожих агентств не нашёл.\n"
+                + ("" if delivered else "⚠️ Не смог ему написать.\n")
+                + f"\nНаписать: /msg {tg_user.id} текст\nИстория: /log_{tg_user.id}\n"
+                "Одобрять самому: /auto")
+        kb = InlineKeyboardMarkup(inline_keyboard=[[btn("⛔ Закрыть доступ", f"ap:stop:{agency['id']}")]])
+        await tell_admins(bot, text, kb)
+        return
+    lang = user["lang"]
+    await bot.send_message(tg_user.id, t("trial_pending", lang))
+    if user.get("pending"):
+        return  # заявка уже у админа, второй раз не шлём
+    await db.update_user(tg_user.id, pending=1)
+    await db.log(tg_user.id, "trial_request")
+    await ask_approval(bot, tg_user, user, note, sim, limit_hit)
+
+
+async def tell_admins(bot, text: str, kb=None):
+    for admin_id in config.admin_ids:
+        try:
+            await bot.send_message(admin_id, text.strip(), reply_markup=kb)
+        except Exception:
+            pass
+
+
+async def ask_approval(bot, tg_user, user: dict, note: str, sim: str, limit_hit: bool):
     text = f"🆕 Заявка на пробный период: {who_text(tg_user)}, id {tg_user.id}.\n"
+    if limit_hit:
+        text += (f"Сегодня уже {config.trial_auto_max} автоматических подключений, поэтому спрашиваю вас: "
+                 "возможно, код разошёлся.\n")
     if note:
         aid = user.get("last_agency_id")
         text += (note + "\nОдобрение даст новый пробный период с нуля."
@@ -339,11 +420,7 @@ async def ask_approval(bot, tg_user):
                                                     btn("❌ Отказать", f"ap:no:{tg_user.id}")]])
         text += ("Похожих агентств не нашёл. Если это сотрудник уже подключённого агентства, жмите «Отказать» "
                  f"или добавьте его туда: /move {tg_user.id} №А (№ в /users).")
-    for admin_id in config.admin_ids:
-        try:
-            await bot.send_message(admin_id, text.strip(), reply_markup=kb)
-        except Exception:
-            pass
+    await tell_admins(bot, text, kb)
 
 
 @router.callback_query(F.data.startswith("ap:"))
@@ -353,6 +430,18 @@ async def approval(cb: CallbackQuery):
         return
     parts = cb.data.split(":")
     action, uid = parts[1], parts[2]
+    if action == "stop":  # под сообщением об автоматическом подключении, uid — № агентства
+        a = await db.get_agency(int(uid))
+        if not a:
+            await cb.answer("Такого агентства уже нет", show_alert=True)
+            return
+        if a.get("plan"):
+            await cb.answer("Агентство уже оплатило тариф. Закрыть всё равно: /stop " + uid, show_alert=True)
+            return
+        await close_agency(a)
+        await cb.message.edit_text(f"{cb.message.text}\n\n⛔ Доступ закрыт. Вернуть: /extend {a['id']} 14")
+        await cb.answer()
+        return
     days = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else config.trial_days
     user = await db.get_user(int(uid))
     if not user or not user.get("pending"):
@@ -361,21 +450,17 @@ async def approval(cb: CallbackQuery):
         return
     lang = user["lang"]
     if action == "ok":
-        until = (date.today() + timedelta(days=days)).isoformat()
-        agency = await db.create_agency(user["name"], until)
-        await db.update_user(user["id"], authorized=1, pending=0, trial_warned=0, agency_id=agency["id"])
-        user = await db.get_user(user["id"])
-        result = (f"✅ Одобрено на {days} дн.: {user['name']}, агентство №{agency['id']}, до {fmt_date(until)}.\n"
+        agency, delivered = await grant_trial(cb.bot, user["id"], days, "trial_ok")
+        if not agency:
+            await cb.answer("Человек уже подключён", show_alert=True)
+            return
+        result = (f"✅ Одобрено на {days} дн.: {user['name']}, агентство №{agency['id']}, до {fmt_date(agency['until'])}.\n"
                   f"Изменить срок: /extend {agency['id']} ДНЕЙ, закрыть доступ сразу: /stop {agency['id']}")
-        try:
-            await cb.bot.send_message(user["id"], t("trial_started", lang).format(date=fmt_date(until)))
-            await cb.bot.send_message(user["id"], t("team_code", lang).format(code=agency["code"]))
-            await cb.bot.send_message(user["id"], t("welcome", lang), reply_markup=main_kb(user))
-            await cb.bot.send_message(user["id"], t("filters_title", lang), reply_markup=filters_kb(user))
-        except Exception:
+        if not delivered:
             result += " Не смог ему написать."
     else:
         await db.update_user(user["id"], pending=0, rejected_at=date.today().isoformat())
+        await db.log(user["id"], "trial_no")
         result = f"❌ Отказано: {user['name']}."
         try:
             await cb.bot.send_message(user["id"], t("trial_rejected", lang) + (f"\n{config.contact}" if config.contact else ""))
@@ -741,7 +826,7 @@ async def users_list(msg: Message):
     text = "\n\n".join(blocks) or "Агентств пока нет."
     text += ("\n\nКоманды: /extend №А 30 — продлить, /plan №А lite|standard|pro [доп.мест], "
              "/stop №А — закрыть доступ сразу, /move ID №А — перенести сотрудника, /rename №А Название, /remove ID — отключить, "
-             "/newagency Название — новое агентство, /commerce ID|№А — фильтр на коммерцию, /filter ID — фильтр сотрудника")
+             "/newagency Название — новое агентство, /base — все люди и переписка, /commerce ID|№А — фильтр на коммерцию, /filter ID — фильтр сотрудника")
     for i in range(0, len(text), 4000):  # лимит длины сообщения Telegram
         await msg.answer(text[i:i + 4000])
 
@@ -788,6 +873,13 @@ async def extend(msg: Message):
     await msg.answer(f"Готово: «{a['name']}» — " + (f"до {fmt_date(until)}" if until else "без срока") + ".")
 
 
+async def close_agency(a: dict):
+    # Последний день — вчера: проверка сроков сама сообщит сотрудникам и остановит рассылку
+    await db.update_agency(a["id"], until=(date.today() - timedelta(days=1)).isoformat(), warned=1)
+    for m in await db.agency_members(a["id"]):
+        await db.log(m["id"], "stopped", f"агентство №{a['id']}")
+
+
 @router.message(Command("stop"))
 async def stop_access(msg: Message):
     """/stop №А — закрыть доступ агентству сегодня (например, повторный пробный)."""
@@ -799,8 +891,7 @@ async def stop_access(msg: Message):
         await msg.answer("Как закрыть доступ: /stop №А (№ агентства или id сотрудника, есть в /users). "
                          "Вернуть доступ: /extend №А ДНЕЙ.")
         return
-    # Последний день — вчера: проверка сроков сама сообщит сотрудникам и остановит рассылку
-    await db.update_agency(a["id"], until=(date.today() - timedelta(days=1)).isoformat(), warned=1)
+    await close_agency(a)
     await msg.answer(f"Готово: у «{a['name']}» (№{a['id']}) доступ закрыт. Сотрудникам бот сообщит "
                      f"в ближайшую проверку. Вернуть: /extend {a['id']} ДНЕЙ.")
 
@@ -868,6 +959,7 @@ async def move(msg: Message):
         return
     old = user["agency_id"]
     await db.update_user(user["id"], agency_id=a["id"], authorized=1, trial_warned=0, pending=0)
+    await db.log(user["id"], "joined", f"перенесён вами в «{a['name']}» №{a['id']}")
     try:
         lang = user["lang"]
         await msg.bot.send_message(user["id"], t("joined", lang).format(name=a["name"]),
@@ -919,6 +1011,7 @@ async def remove(msg: Message):
         await msg.answer("Как отключить: /remove ID_сотрудника. ID есть в /users.")
         return
     await db.update_user(user["id"], authorized=0, agency_id=None)
+    await db.log(user["id"], "removed")
     await msg.answer(f"Готово: {user['name']} отключён, место освободилось.")
 
 
@@ -1047,6 +1140,7 @@ async def admin_decision(cb: CallbackQuery):
         else:
             for m in await db.agency_members(agency["id"]):
                 await db.update_user(m["id"], last_digest=None)
+        await db.log(user["id"], "paid", f"{t(f'level_{level}', 'ru')} до {fmt_date(until)}")
         user = await db.get_user(user["id"])
         text = t("pay_confirmed", lang).format(level=t(f"level_{level}", lang), date=fmt_date(until))
         if level == "lite":
@@ -1172,17 +1266,33 @@ async def send_to_user(msg: Message):
     try:
         await msg.bot.send_message(int(parts[1]), parts[2])
     except Exception as e:
+        await db.log(int(parts[1]), "msg_fail", parts[2])
         await msg.answer(f"Не отправилось: {e}")
         return
-    await msg.answer("✅ Отправлено.")
+    await db.log(int(parts[1]), "msg_out", parts[2])
+    to = await db.get_user(int(parts[1]))
+    await msg.answer(f"✅ Отправлено{': ' + to['name'] if to else ''}. Вся переписка: /log_{parts[1]}")
 
 
 @router.message(F.text & ~F.text.startswith("/"))
-async def forward_to_admins(msg: Message):
+async def forward_to_admins(msg: Message, state: FSMContext):
     """Обычный текст, который боту не команда, пересылаем админам, чтобы ответить через /msg."""
     if admin(msg):
         return
     user = await db.get_user(msg.from_user.id)
+    # Код, присланный повторно, до выбора языка или после обновления бота, — это не сообщение админу
+    text = msg.text.strip()
+    if not user or not user["authorized"]:
+        if (config.access_code and text.lower() == config.access_code.lower()) or await db.agency_by_code(text):
+            await check_code(msg, state)
+            return
+    elif text.lower() == config.access_code.lower() or (user["agency"] and text == user["agency"]["code"]):
+        if trial_over(user):
+            await pilot_over(msg, user)
+        else:
+            await msg.answer(t("already_in", user["lang"]), reply_markup=main_kb(user))
+        return
+    await db.log(msg.from_user.id, "msg_in", msg.text)
     who = msg.from_user.full_name + (f" (@{msg.from_user.username})" if msg.from_user.username else "")
     if user and user.get("agency_id") and (a := await db.get_agency(user["agency_id"])):
         who += f", агентство «{a['name']}» №{a['id']}"

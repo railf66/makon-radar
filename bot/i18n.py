@@ -36,8 +36,12 @@ T = {
         "uz": "Agentligingizdagi hamkasblarni ulash uchun ularga {code} kodini bering. Uni vizitkadagi kod o‘rniga kiritishadi.",
     },
     "trial_pending": {
-        "ru": "Код принят! Заявка на пробный период отправлена, мы подтвердим её в ближайшее время и бот вам напишет.",
-        "uz": "Kod qabul qilindi! Sinov muddatiga ariza yuborildi, tez orada tasdiqlaymiz va bot sizga yozadi.",
+        "ru": "Код принят! Заявка на пробный период отправлена, мы подтвердим её в ближайшее время и бот сам вам напишет. Повторно отправлять код не нужно.",
+        "uz": "Kod qabul qilindi! Sinov muddatiga ariza yuborildi, tez orada tasdiqlaymiz va bot sizga o‘zi yozadi. Kodni qayta yuborish shart emas.",
+    },
+    "already_in": {
+        "ru": "Вы уже подключены, код больше вводить не нужно. Новые объявления бот присылает сам по вашим фильтрам.",
+        "uz": "Siz allaqachon ulangansiz, kodni qayta kiritish shart emas. Bot yangi e’lonlarni filtrlaringiz bo‘yicha o‘zi yuboradi.",
     },
     "trial_rejected": {
         "ru": "Пробный период не подтверждён. Если вы из уже подключённого агентства, попросите у коллег код агентства.",
