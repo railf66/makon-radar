@@ -136,6 +136,7 @@ async def check_trials(bot: Bot):
                 try:
                     await bot.send_message(user["id"], t("access_soon", user["lang"]).format(date=fmt_date(until)),
                                            reply_markup=tariff_kb(user["lang"]))
+                    await db.log(user["id"], "auto_out", f"напоминание: доступ до {fmt_date(until)}")
                 except Exception:
                     log.warning("Не смог предупредить %s", user["id"])
             await notify_admins(bot, f"⏰ У агентства «{agency['name']}» (№{agency['id']}) доступ заканчивается "
@@ -146,6 +147,7 @@ async def check_trials(bot: Bot):
             for user in members:
                 try:
                     await bot.send_message(user["id"], t("pilot_over", user["lang"]), reply_markup=tariff_kb(user["lang"]))
+                    await db.log(user["id"], "auto_out", "срок доступа закончился, предложены тарифы")
                 except Exception:
                     log.warning("Не смог сообщить %s об окончании срока", user["id"])
             await notify_admins(bot, f"⛔ У агентства «{agency['name']}» (№{agency['id']}) закончился доступ, "

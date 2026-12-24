@@ -71,6 +71,14 @@ CREATE TABLE IF NOT EXISTS channels (
     added_at TEXT,
     PRIMARY KEY (owner, chat_id)
 );
+CREATE TABLE IF NOT EXISTS events (  -- журнал: кто подключался, что ему писали и что писал он
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT,
+    user_id INTEGER,
+    kind TEXT,                      -- см. journal.KINDS
+    text TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_events_user ON events(user_id);
 CREATE TABLE IF NOT EXISTS sent (
     user_id INTEGER, listing_id TEXT,
     PRIMARY KEY (user_id, listing_id)
@@ -191,6 +199,37 @@ class DB:
         """Все, кто когда-либо писал боту (для поиска похожих заявок)."""
         cur = await self.conn.execute("SELECT id, name, username, agency_id, last_agency_id, authorized, rejected_at FROM users")
         return [dict(r) for r in await cur.fetchall()]
+
+    async def people(self):
+        """Все, кто хоть раз открывал бота, новые сверху (с агентством, как в get_user)."""
+        cur = await self.conn.execute("SELECT id FROM users ORDER BY created_at DESC")
+        return [await self.get_user(r["id"]) for r in await cur.fetchall()]
+
+    # --- журнал ---
+    async def log(self, user_id: int, kind: str, text: str = ""):
+        await self.conn.execute("INSERT INTO events (at, user_id, kind, text) VALUES (?,?,?,?)",
+                                (now(), user_id, kind, text or ""))
+        await self.conn.commit()
+
+    async def events(self, user_id: int | None = None, kinds: tuple = (), limit: int = 0):
+        """Записи журнала, новые сверху."""
+        where, args = [], []
+        if user_id is not None:
+            where.append("e.user_id=?")
+            args.append(user_id)
+        if kinds:
+            where.append(f"e.kind IN ({','.join('?' * len(kinds))})")
+            args += kinds
+        sql = ("SELECT e.*, u.name, u.username FROM events e LEFT JOIN users u ON u.id=e.user_id"
+               + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY e.id DESC"
+               + (f" LIMIT {int(limit)}" if limit else ""))
+        cur = await self.conn.execute(sql, args)
+        return [dict(r) for r in await cur.fetchall()]
+
+    async def count_events(self, kind: str, hours: int = 24) -> int:
+        since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+        cur = await self.conn.execute("SELECT COUNT(*) FROM events WHERE kind=? AND at>=?", (kind, since))
+        return (await cur.fetchone())[0]
 
     async def active_users(self):
         cur = await self.conn.execute("SELECT id FROM users WHERE authorized=1 AND active=1")

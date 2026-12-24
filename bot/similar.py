@@ -18,13 +18,32 @@ GENERIC = {
 }
 
 
+# Одно только распространённое имя («Дмитрий») ещё не повтор: иначе бот задерживал бы новых людей
+_FIRST_NAMES = """
+    дмитрий дмитрии дима dmitry dmitri александр саша alexander alex алексей alexey андрей andrey антон артем артём
+    сергей sergey максим maxim maksim иван игорь олег михаил mikhail николай роман руслан рустам тимур виктор
+    владимир влад павел евгений evgeny денис кирилл илья юрий станислав
+    анна елена elena ольга olga наталья natalia екатерина ирина irina мария maria марина светлана татьяна юлия julia
+    виктория анастасия дарья алина диана камила карина
+    азиз aziz азиза жасур jasur шахзод shaxzod shahzod бобур bobur сардор sardor отабек otabek улугбек ulugbek
+    фаррух farrux farrukh фарход farhod фарид бахтиёр baxtiyor bakhtiyor бахром шерзод sherzod достон акмал
+    акбар akbar жамшид jamshid санжар sanjar нодир nodir равшан ravshan дильшод dilshod мурод азамат azamat
+    ислом islom абдулло мухаммад muhammad muhammed темур temur aliy алишер alisher икром хуршид xurshid
+    дильноза dilnoza мадина madina нигора nigora гульнора малика malika севара sevara зарина zarina лола феруза
+    шахноза нилуфар nilufar дилором камола барно
+"""
+
+
 def _translit(s: str) -> str:
     return "".join(_TR.get(ch, ch) for ch in s.lower())
 
 
+FIRST_NAMES = {_translit(w) for w in _FIRST_NAMES.split()}
+
+
 def tokens(name: str | None) -> list[str]:
     words = re.findall(r"[a-z]+", _translit(name or "").replace("'", "").replace("‘", "").replace("ʻ", ""))
-    return [w for w in words if len(w) >= 3 and w not in GENERIC]
+    return [w for w in words if len(w) >= 3 and w not in GENERIC and w not in FIRST_NAMES]
 
 
 def similar(a: str | None, b: str | None, strict: bool = False) -> bool:
