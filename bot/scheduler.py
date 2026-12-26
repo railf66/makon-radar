@@ -97,7 +97,8 @@ tashkent_down = False          # OLX не отвечает и по Ташкен�
 
 
 async def active_regions() -> list[str]:
-    regions = {user_region(u["filters"]) for u in await db.active_users() if not trial_over(u)}
+    # Кто на паузе, тоже считается: рассылки ему нет, но «Последние объявления» и Excel работают
+    regions = {user_region(u["filters"]) for u in await db.authorized_users() if not trial_over(u)}
     return sorted(regions - {DEFAULT_REGION})
 
 
