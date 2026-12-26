@@ -252,6 +252,11 @@ CITY_ALIASES = {310: 184, 314: 186}
 
 TASHKENT_CITY_ID = 4
 
+# Что агент может выбрать: места, где OLX живой (замер 26.12.2026: от 1000 объявлений о недвижимости
+# и от 400 квартир на регион). Не предлагаем и не собираем Андижан, Наманган, Джизак, Сырдарью,
+# Сурхандарью и Каракалпакстан: объявлений там мало. Чтобы включить регион, добавьте его ключ сюда.
+OFFERED = ("tashkent", "tashobl", "samarkand", "bukhara", "navoi", "fergana", "kashkadarya", "khorezm")
+
 CITIES = {f"c{cid}": (ru, uz) for _, _, _, cities in REGIONS.values() for cid, ru, uz in cities}
 
 
@@ -273,4 +278,4 @@ def city_key(city_id) -> str | None:
 def user_region(filters: dict) -> str:
     """Регион агента. У тех, кто подключился до появления регионов, это Ташкент."""
     region = filters.get("region")
-    return region if region in REGIONS else DEFAULT_REGION
+    return region if region in OFFERED else DEFAULT_REGION

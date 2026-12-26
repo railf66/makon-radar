@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import aiosqlite
 
 from .config import config
-from .places import DEFAULT_REGION, user_region
+from .places import DEFAULT_REGION, OFFERED, user_region
 
 DEFAULT_FILTERS = {
     "deal": [],        # [] = любые; иначе ["sale", "rent"]
@@ -151,6 +151,13 @@ class DB:
             await self.conn.execute("ALTER TABLE agencies ADD COLUMN signature TEXT")
         if "signature" not in cols:
             await self.conn.execute("ALTER TABLE users ADD COLUMN signature TEXT")
+
+        # Регион, который больше не предлагаем: возвращаем человека на Ташкент вместе с районами
+        for u in await (await self.conn.execute("SELECT id, filters FROM users")).fetchall():
+            f = json.loads(u["filters"] or "{}")
+            if f.get("region", DEFAULT_REGION) not in OFFERED:
+                f.update(region=DEFAULT_REGION, districts=[])
+                await self.conn.execute("UPDATE users SET filters=? WHERE id=?", (json.dumps(f), u["id"]))
 
         lcols = {r[1] for r in await (await self.conn.execute("PRAGMA table_info(listings)")).fetchall()}
         if "comm" not in lcols:
