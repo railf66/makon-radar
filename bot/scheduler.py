@@ -92,6 +92,7 @@ async def deliver(bot: Bot, new: list[dict]):
 # которые выбрал хотя бы один агент с действующим доступом.
 
 region_wake = asyncio.Event()  # агент выбрал новый регион: проверяем, не дожидаясь паузы
+region_waiting: dict[int, str] = {}  # кто только что выбрал регион и ждёт «готово»: id -> регион
 seeded: set[str] = set()       # регионы, где первый (тихий) сбор уже прошёл
 tashkent_down = False          # OLX не отвечает и по Ташкенту: регионы пока не трогаем
 
@@ -113,7 +114,24 @@ async def poll_region(bot: Bot, region: str) -> int:
         await deliver(bot, new)
     elif not errors:  # не все разделы ответили: повторим тихий сбор, иначе потом придёт сразу много старых
         seeded.add(region)
+    await notify_ready(bot, region)
     return len(new)
+
+
+async def notify_ready(bot: Bot, region: str):
+    """Регион собран: пишем тем, кто его только что выбрал, сколько объявлений им подходит."""
+    for user_id in [u for u, r in region_waiting.items() if r == region]:
+        region_waiting.pop(user_id, None)
+        user = await db.get_user(user_id)
+        if not user or user_region(user["filters"]) != region:
+            continue  # уже выбрал другое место
+        n = sum(matches(i, user["filters"]) for i in await db.recent_listings(days=3, region=region))
+        lang = user["lang"]
+        try:
+            await bot.send_message(user_id, t("region_ready" if n else "region_ready_none", lang).format(
+                region=region_name(region, lang), n=n))
+        except Exception:
+            log.warning("Не смог написать %s, что регион собран", user_id)
 
 
 async def poll_regions(bot: Bot) -> dict[str, str]:

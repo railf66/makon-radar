@@ -110,8 +110,16 @@ T = {
     "city_thanks": {"ru": "Спасибо! Передал ваш запрос.", "uz": "Rahmat! So‘rovingizni yetkazdim."},
     "f_cities": {"ru": "Города", "uz": "Shaharlar"},
     "region_set": {
-        "ru": "Выбрано: {region}. Начинаю следить за новыми объявлениями. Через несколько минут последние появятся по кнопке «🆕 Последние объявления». Конкретные города можно выбрать в «📍 Города», без выбора приходит весь регион.",
-        "uz": "Tanlandi: {region}. Yangi e’lonlarni kuzatishni boshladim. So‘nggilari bir necha daqiqadan keyin «🆕 So‘nggi e’lonlar» tugmasida chiqadi. Aniq shaharlarni «📍 Shaharlar»da tanlash mumkin, tanlanmasa butun hudud keladi.",
+        "ru": "Выбрано: {region}. Собираю объявления, обычно это 1–3 минуты. Напишу вам, когда будет готово. Конкретные города можно выбрать в «📍 Города», без выбора приходит весь регион.",
+        "uz": "Tanlandi: {region}. E’lonlarni yig‘yapman, odatda bu 1–3 daqiqa oladi. Tayyor bo‘lganda sizga yozaman. Aniq shaharlarni «📍 Shaharlar»da tanlash mumkin, tanlanmasa butun hudud keladi.",
+    },
+    "region_ready": {
+        "ru": "✅ Готово: {region}. Под ваши фильтры подходит объявлений: {n}. Нажмите «🆕 Последние объявления».",
+        "uz": "✅ Tayyor: {region}. Filtrlaringizga mos e’lonlar: {n}. «🆕 So‘nggi e’lonlar» tugmasini bosing.",
+    },
+    "region_ready_none": {
+        "ru": "✅ Готово: {region}. Под ваши фильтры пока ничего не подходит. Попробуйте убрать часть условий в «⚙️ Фильтры».",
+        "uz": "✅ Tayyor: {region}. Filtrlaringizga hozircha mos e’lon yo‘q. «⚙️ Filtrlar»da ba’zi shartlarni olib tashlab ko‘ring.",
     },
     "region_paused": {
         "ru": "⏸ Рассылка у вас на паузе. Чтобы новые объявления приходили сами, нажмите «▶️ Включить рассылку».",
