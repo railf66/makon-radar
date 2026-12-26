@@ -81,8 +81,8 @@ T = {
         "uz": "Agentligingizning Makon Radar’dan foydalanish muddati tugadi. E’lonlar yana kelishi uchun tarifni tanlang 👇",
     },
     "welcome": {
-        "ru": "Здравствуйте! Я присылаю новые объявления о недвижимости с OLX.uz сразу после публикации. Работаю по всему Узбекистану.\n\nСейчас выбрано: {region}. Другой город или область выберите первой кнопкой «🗺» в фильтрах. Потом настройте остальное, и я начну присылать подходящие варианты.",
-        "uz": "Assalomu alaykum! Men OLX.uz dagi ko‘chmas mulk e’lonlarini joylangan zahoti yuboraman. Butun O‘zbekiston bo‘yicha ishlayman.\n\nHozir tanlangan hudud: {region}. Boshqa shahar yoki viloyatni filtrlardagi birinchi «🗺» tugmasi orqali tanlang. Keyin qolganini sozlang va men mos variantlarni yubora boshlayman.",
+        "ru": "Здравствуйте! Я присылаю новые объявления о недвижимости с OLX.uz сразу после публикации. Работаю в Ташкенте и ещё в 7 областях.\n\nСейчас выбрано: {region}. Другой город или область выберите в фильтрах кнопкой «🇺🇿 Узбекистан». Потом настройте остальное, и я начну присылать подходящие варианты.",
+        "uz": "Assalomu alaykum! Men OLX.uz dagi ko‘chmas mulk e’lonlarini joylangan zahoti yuboraman. Toshkent va yana 7 ta viloyatda ishlayman.\n\nHozir tanlangan hudud: {region}. Boshqa shahar yoki viloyatni filtrlardagi «🇺🇿 O‘zbekiston» tugmasi orqali tanlang. Keyin qolganini sozlang va men mos variantlarni yubora boshlayman.",
     },
     "menu_filters": {"ru": "⚙️ Фильтры", "uz": "⚙️ Filtrlar"},
     "menu_latest": {"ru": "🆕 Последние объявления", "uz": "🆕 So‘nggi e’lonlar"},
@@ -101,7 +101,13 @@ T = {
     "f_rooms": {"ru": "Комнаты", "uz": "Xonalar"},
     "f_price": {"ru": "Цена, $", "uz": "Narx, $"},
     "f_districts": {"ru": "Районы", "uz": "Tumanlar"},
-    "f_region": {"ru": "Город или область", "uz": "Shahar yoki viloyat"},
+    "f_uzbekistan": {"ru": "🇺🇿 Узбекистан", "uz": "🇺🇿 O‘zbekiston"},
+    "city_ask_btn": {"ru": "➕ Попросить свой город", "uz": "➕ Shahrimni qo‘shishni so‘rash"},
+    "city_ask": {
+        "ru": "Напишите название города или посёлка, которого нет в списке. Мы проверим, есть ли там объявления на OLX, и ответим вам.",
+        "uz": "Ro‘yxatda yo‘q shahar yoki qishloq nomini yozing. U yerda OLX e’lonlari bor-yo‘qligini tekshirib, sizga javob beramiz.",
+    },
+    "city_thanks": {"ru": "Спасибо! Передал ваш запрос.", "uz": "Rahmat! So‘rovingizni yetkazdim."},
     "f_cities": {"ru": "Города", "uz": "Shaharlar"},
     "region_set": {
         "ru": "Выбрано: {region}. Начинаю следить за новыми объявлениями. Через несколько минут последние появятся по кнопке «🆕 Последние объявления». Конкретные города можно выбрать в «📍 Города», без выбора приходит весь регион.",

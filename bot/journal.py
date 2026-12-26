@@ -31,6 +31,7 @@ KINDS = {
     "msg_out": "📤 Вы написали",
     "msg_fail": "⚠️ Не дошло от вас",
     "msg_in": "📥 Написал вам",
+    "city_request": "🗺 Попросил добавить город",
     "auto_out": "🤖 Бот написал",
 }
 MESSAGES = ("msg_out", "msg_fail", "msg_in")

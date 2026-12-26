@@ -4,6 +4,7 @@ from html import escape
 from datetime import date, timedelta
 
 from aiogram import F, Router
+from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -19,7 +20,7 @@ from .export import build_excel
 from .filters import format_listing, matches
 from .olx import COMM_KINDS
 from .i18n import DISTRICTS, T, district_name, t
-from .places import DEFAULT_REGION, REGIONS, city_keys, region_name, user_region
+from .places import DEFAULT_REGION, OFFERED, city_keys, region_name, user_region
 from .owner_msg import DEFAULT as OWNER_DEFAULT, TPL_MAX, next_mode
 from .sender import owner_kb, send_listing, send_owner_text
 from .similar import similar
@@ -32,6 +33,7 @@ class S(StatesGroup):
     price = State()
     tpl = State()
     om_edit = State()
+    city = State()
 
 
 def btn(text, data):
@@ -71,7 +73,8 @@ def filters_kb(user):
     if len(districts) > 30:
         districts = f"{len(f['districts'])} ✓"
     rows = [
-        [btn(f"🗺 {t('f_region', lang)}: {region_name(region, lang)}", "regions")],
+        [btn(mark(region == DEFAULT_REGION, region_name(DEFAULT_REGION, lang)), f"rg:{DEFAULT_REGION}"),
+         btn(t("f_uzbekistan", lang) if region == DEFAULT_REGION else mark(True, region_name(region, lang)), "regions")],
         [btn(mark(d in f["deal"], t(f"deal_{d}", lang)), f"tg:deal:{d}") for d in ("sale", "rent")],
         [btn(mark(p in f["ptype"], t(f"ptype_{p}", lang)), f"tg:ptype:{p}") for p in ("flat", "house", "commercial")],
         [btn(mark(r in f["rooms"], f"{r}{'+' if r == 4 else ''}"), f"tg:rooms:{r}") for r in (1, 2, 3, 4)],
@@ -105,9 +108,10 @@ def districts_kb(user):
 
 def regions_kb(user):
     lang, current = user["lang"], user_region(user["filters"])
-    keys = list(REGIONS)
+    keys = [k for k in OFFERED if k != DEFAULT_REGION]
     rows = [[btn(mark(k == current, region_name(k, lang)), f"rg:{k}") for k in keys[i:i + 2]]
             for i in range(0, len(keys), 2)]
+    rows.append([btn(t("city_ask_btn", lang), "city_ask")])
     rows.append([btn(t("back", lang), "filters")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -593,7 +597,7 @@ async def open_regions(cb: CallbackQuery):
 async def set_region(cb: CallbackQuery):
     user = await db.get_user(cb.from_user.id)
     region, lang = cb.data.split(":", 1)[1], user["lang"]
-    if region not in REGIONS or region == user_region(user["filters"]):
+    if region not in OFFERED or region == user_region(user["filters"]):
         await cb.message.edit_reply_markup(reply_markup=filters_kb(user))
         await cb.answer()
         return
@@ -607,6 +611,31 @@ async def set_region(cb: CallbackQuery):
         from .scheduler import region_wake
         region_wake.set()  # не ждём следующей проверки, собираем новый регион сразу
         await cb.message.answer(t("region_set", lang).format(region=region_name(region, lang)))
+
+
+@router.callback_query(F.data == "city_ask")
+async def ask_city(cb: CallbackQuery, state: FSMContext):
+    """«➕ Попросить свой город»: человек пишет название, запрос уходит админу."""
+    user = await db.get_user(cb.from_user.id)
+    await state.set_state(S.city)
+    await cb.message.answer(t("city_ask", user["lang"]))
+    await cb.answer()
+
+
+@router.message(S.city)
+async def city_request(msg: Message, state: FSMContext):
+    text = (msg.text or "").strip()
+    if not text:
+        return
+    await state.clear()
+    if text.startswith("/") or any(text in menu_texts(k) for k in T if k.startswith("menu_")):
+        raise SkipHandler  # передумал и нажал меню: пусть сработает обычная кнопка
+    user = await db.get_user(msg.from_user.id)
+    text = text[:200]
+    await db.log(user["id"], "city_request", text)
+    await tell_admins(msg.bot, f"🗺 Просят добавить город: {text}\n{who_text(msg.from_user)}, id {user['id']}\n"
+                               f"Ответить: /msg {user['id']} текст")
+    await msg.answer(t("city_thanks", user["lang"]))
 
 
 @router.callback_query(F.data == "filters")
