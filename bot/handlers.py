@@ -19,6 +19,7 @@ from .export import build_excel
 from .filters import format_listing, matches
 from .olx import COMM_KINDS
 from .i18n import DISTRICTS, T, district_name, t
+from .places import DEFAULT_REGION, REGIONS, city_keys, region_name, user_region
 from .owner_msg import DEFAULT as OWNER_DEFAULT, TPL_MAX, next_mode
 from .sender import owner_kb, send_listing, send_owner_text
 from .similar import similar
@@ -56,8 +57,13 @@ def mark(on: bool, text: str) -> str:
     return f"✅ {text}" if on else text
 
 
+def welcome_text(user) -> str:
+    return t("welcome", user["lang"]).format(region=region_name(user_region(user["filters"]), user["lang"]))
+
+
 def filters_kb(user):
     f, lang = user["filters"], user["lang"]
+    region = user_region(f)
     price = t("any", lang)
     if f["price_min"] or f["price_max"]:
         price = f"{f['price_min'] or 0:,}–{f['price_max'] or '∞'}".replace(",", " ")
@@ -65,6 +71,7 @@ def filters_kb(user):
     if len(districts) > 30:
         districts = f"{len(f['districts'])} ✓"
     rows = [
+        [btn(f"🗺 {t('f_region', lang)}: {region_name(region, lang)}", "regions")],
         [btn(mark(d in f["deal"], t(f"deal_{d}", lang)), f"tg:deal:{d}") for d in ("sale", "rent")],
         [btn(mark(p in f["ptype"], t(f"ptype_{p}", lang)), f"tg:ptype:{p}") for p in ("flat", "house", "commercial")],
         [btn(mark(r in f["rooms"], f"{r}{'+' if r == 4 else ''}"), f"tg:rooms:{r}") for r in (1, 2, 3, 4)],
@@ -73,7 +80,7 @@ def filters_kb(user):
         # Вид коммерции показываем, только когда выбрана коммерция
         rows.append([btn(mark(k in f["comm"], t(f"comm_{k}", lang)), f"tg:comm:{k}") for k in COMM_KINDS])
     rows += [
-        [btn(f"📍 {t('f_districts', lang)}: {districts}", "districts")],
+        [btn(f"📍 {t('f_districts' if region == DEFAULT_REGION else 'f_cities', lang)}: {districts}", "districts")],
         [btn(f"💰 {t('f_price', lang)}: {price}", "price")],
         [btn(mark(f["owner_only"], t("f_owner", lang)), "owner")],
         [btn(f"{t('f_om', lang)}: {t('om_' + f.get('owner_msg', 'pick'), lang)}", "om_mode")],
@@ -88,8 +95,18 @@ def filters_kb(user):
 
 def districts_kb(user):
     f, lang = user["filters"], user["lang"]
-    keys = list(DISTRICTS)
+    region = user_region(f)
+    keys = list(DISTRICTS) if region == DEFAULT_REGION else city_keys(region)
     rows = [[btn(mark(k in f["districts"], district_name(k, lang)), f"tg:districts:{k}") for k in keys[i:i + 2]]
+            for i in range(0, len(keys), 2)]
+    rows.append([btn(t("back", lang), "filters")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def regions_kb(user):
+    lang, current = user["lang"], user_region(user["filters"])
+    keys = list(REGIONS)
+    rows = [[btn(mark(k == current, region_name(k, lang)), f"rg:{k}") for k in keys[i:i + 2]]
             for i in range(0, len(keys), 2)]
     rows.append([btn(t("back", lang), "filters")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -261,7 +278,7 @@ async def set_lang(cb: CallbackQuery, state: FSMContext):
         await cb.message.answer(t("pilot_over", lang), reply_markup=tariff_btn_kb(lang))
         await notify_over(cb.bot, cb.from_user, user)
         return
-    await cb.message.answer(t("welcome", lang), reply_markup=main_kb(user))
+    await cb.message.answer(welcome_text(user), reply_markup=main_kb(user))
     await cb.message.answer(t("filters_title", lang), reply_markup=filters_kb(user))
 
 
@@ -270,7 +287,7 @@ async def check_code(msg: Message, state: FSMContext):
     user = await db.ensure_user(msg.from_user.id, msg.from_user.full_name)
     if user["authorized"]:  # уже подключён (например, оплатил тариф без кода)
         await state.clear()
-        await msg.answer(t("welcome", user["lang"]), reply_markup=main_kb(user))
+        await msg.answer(welcome_text(user), reply_markup=main_kb(user))
         return
     text = (msg.text or "").strip()
     if text.startswith("/"):
@@ -306,6 +323,8 @@ async def check_code(msg: Message, state: FSMContext):
     await state.clear()
     await db.update_user(msg.from_user.id, authorized=1, trial_warned=0, pending=0,
                          agency_id=agency["id"] if agency else None)
+    if agency:
+        await db.inherit_region(msg.from_user.id, agency["id"])
     user = await db.get_user(msg.from_user.id)
     if agency:
         await db.log(msg.from_user.id, "joined", f"«{agency['name']}» №{agency['id']}")
@@ -314,7 +333,7 @@ async def check_code(msg: Message, state: FSMContext):
     elif agency:
         await msg.answer(t("trial_started", lang).format(date=fmt_date(agency["until"])))
         await msg.answer(t("team_code", lang).format(code=agency["code"]))
-    await msg.answer(t("welcome", lang), reply_markup=main_kb(user))
+    await msg.answer(welcome_text(user), reply_markup=main_kb(user))
     await msg.answer(t("filters_title", lang), reply_markup=filters_kb(user))
 
 
@@ -343,7 +362,7 @@ async def grant_trial(bot, user_id: int, days: int, kind: str) -> tuple[dict | N
     try:
         await bot.send_message(user_id, t("trial_started", lang).format(date=fmt_date(until)))
         await bot.send_message(user_id, t("team_code", lang).format(code=agency["code"]))
-        await bot.send_message(user_id, t("welcome", lang), reply_markup=main_kb(user))
+        await bot.send_message(user_id, welcome_text(user), reply_markup=main_kb(user))
         await bot.send_message(user_id, t("filters_title", lang), reply_markup=filters_kb(user))
     except Exception:
         return agency, False
@@ -563,6 +582,33 @@ async def open_districts(cb: CallbackQuery):
     await cb.answer()
 
 
+@router.callback_query(F.data == "regions")
+async def open_regions(cb: CallbackQuery):
+    user = await db.get_user(cb.from_user.id)
+    await cb.message.edit_reply_markup(reply_markup=regions_kb(user))
+    await cb.answer()
+
+
+@router.callback_query(F.data.startswith("rg:"))
+async def set_region(cb: CallbackQuery):
+    user = await db.get_user(cb.from_user.id)
+    region, lang = cb.data.split(":", 1)[1], user["lang"]
+    if region not in REGIONS or region == user_region(user["filters"]):
+        await cb.message.edit_reply_markup(reply_markup=filters_kb(user))
+        await cb.answer()
+        return
+    user["filters"].update(region=region, districts=[])  # районы прежнего места больше не подходят
+    await db.update_user(cb.from_user.id, filters=user["filters"])
+    await cb.message.edit_reply_markup(reply_markup=filters_kb(user))
+    await cb.answer()
+    if region == DEFAULT_REGION:
+        await cb.message.answer(t("region_set_tashkent", lang))
+    else:
+        from .scheduler import region_wake
+        region_wake.set()  # не ждём следующей проверки, собираем новый регион сразу
+        await cb.message.answer(t("region_set", lang).format(region=region_name(region, lang)))
+
+
 @router.callback_query(F.data == "filters")
 async def back_to_filters(cb: CallbackQuery):
     user = await db.get_user(cb.from_user.id)
@@ -736,7 +782,7 @@ async def latest(msg: Message):
     user = await authorized_user(msg)
     if not user:
         return
-    found = [i for i in await db.recent_listings(days=3) if matches(i, user["filters"])][:5]
+    found = [i for i in await db.recent_listings(days=3, region=user_region(user["filters"])) if matches(i, user["filters"])][:5]
     if not found:
         await msg.answer(t("no_results", user["lang"]))
     for item in found:
@@ -749,12 +795,12 @@ async def export(msg: Message):
     user = await authorized_user(msg)
     if not user:
         return
-    items = [i for i in await db.recent_listings(days=7) if matches(i, user["filters"])]
+    items = [i for i in await db.recent_listings(days=7, region=user_region(user["filters"])) if matches(i, user["filters"])]
     if not items:
         await msg.answer(t("no_results", user["lang"]))
         return
     data = build_excel(items, user["lang"])
-    await msg.answer_document(BufferedInputFile(data, filename="olx_tashkent.xlsx"),
+    await msg.answer_document(BufferedInputFile(data, filename=f"olx_{user_region(user['filters'])}.xlsx"),
                               caption=f"{t('export_caption', user['lang'])}: {len(items)}")
 
 
@@ -1206,9 +1252,9 @@ COMMERCE_FILTERS = {"deal": [], "ptype": ["commercial"], "comm": list(COMM_KINDS
 def filters_summary(f: dict) -> str:
     lang = "ru"
     part = lambda key, vals: ", ".join(t(f"{key}_{v}", lang) for v in vals) or "любые"
-    districts = ", ".join(district_name(d, lang) for d in f["districts"]) or "все районы"
+    districts = ", ".join(district_name(d, lang) for d in f["districts"]) or "все"
     price = (f"{f['price_min'] or 0}–{f['price_max'] or '∞'} $" if f["price_min"] or f["price_max"] else "любая")
-    return (f"сделка: {part('deal', f['deal'])}; тип: {part('ptype', f['ptype'])}; "
+    return (f"регион: {region_name(user_region(f), lang)}; сделка: {part('deal', f['deal'])}; тип: {part('ptype', f['ptype'])}; "
             f"вид коммерции: {part('comm', f.get('comm', []))}; районы: {districts}; цена: {price}"
             + ("; только собственники" if f["owner_only"] else ""))
 

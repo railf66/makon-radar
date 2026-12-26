@@ -1,4 +1,5 @@
 # Тексты бота на русском и узбекском (латиница).
+from .places import CITIES
 
 # Районы Ташкента: ключ -> (ru, uz, варианты написания для поиска в объявлении)
 DISTRICTS = {
@@ -80,8 +81,8 @@ T = {
         "uz": "Agentligingizning Makon Radar’dan foydalanish muddati tugadi. E’lonlar yana kelishi uchun tarifni tanlang 👇",
     },
     "welcome": {
-        "ru": "Здравствуйте! Я присылаю новые объявления о недвижимости в Ташкенте с OLX.uz сразу после публикации.\n\nНастройте фильтры, и я начну присылать подходящие варианты.",
-        "uz": "Assalomu alaykum! Men OLX.uz dagi Toshkent ko‘chmas mulk e’lonlarini joylangan zahoti yuboraman.\n\nFiltrlarni sozlang va men mos variantlarni yubora boshlayman.",
+        "ru": "Здравствуйте! Я присылаю новые объявления о недвижимости с OLX.uz сразу после публикации. Работаю по всему Узбекистану.\n\nСейчас выбрано: {region}. Другой город или область выберите первой кнопкой «🗺» в фильтрах. Потом настройте остальное, и я начну присылать подходящие варианты.",
+        "uz": "Assalomu alaykum! Men OLX.uz dagi ko‘chmas mulk e’lonlarini joylangan zahoti yuboraman. Butun O‘zbekiston bo‘yicha ishlayman.\n\nHozir tanlangan hudud: {region}. Boshqa shahar yoki viloyatni filtrlardagi birinchi «🗺» tugmasi orqali tanlang. Keyin qolganini sozlang va men mos variantlarni yubora boshlayman.",
     },
     "menu_filters": {"ru": "⚙️ Фильтры", "uz": "⚙️ Filtrlar"},
     "menu_latest": {"ru": "🆕 Последние объявления", "uz": "🆕 So‘nggi e’lonlar"},
@@ -100,6 +101,13 @@ T = {
     "f_rooms": {"ru": "Комнаты", "uz": "Xonalar"},
     "f_price": {"ru": "Цена, $", "uz": "Narx, $"},
     "f_districts": {"ru": "Районы", "uz": "Tumanlar"},
+    "f_region": {"ru": "Город или область", "uz": "Shahar yoki viloyat"},
+    "f_cities": {"ru": "Города", "uz": "Shaharlar"},
+    "region_set": {
+        "ru": "Выбрано: {region}. Начинаю следить за новыми объявлениями. Через несколько минут последние появятся по кнопке «🆕 Последние объявления». Конкретные города можно выбрать в «📍 Города», без выбора приходит весь регион.",
+        "uz": "Tanlandi: {region}. Yangi e’lonlarni kuzatishni boshladim. So‘nggilari bir necha daqiqadan keyin «🆕 So‘nggi e’lonlar» tugmasida chiqadi. Aniq shaharlarni «📍 Shaharlar»da tanlash mumkin, tanlanmasa butun hudud keladi.",
+    },
+    "region_set_tashkent": {"ru": "Выбран Ташкент.", "uz": "Toshkent tanlandi."},
     "f_owner": {"ru": "Только собственники", "uz": "Faqat egasidan"},
     "done": {"ru": "✅ Готово", "uz": "✅ Tayyor"},
     "back": {"ru": "⬅️ Назад", "uz": "⬅️ Orqaga"},
@@ -318,8 +326,8 @@ T = {
         "uz": "Layt tarifida 3 tagacha tuman tanlash mumkin. Ko‘proq tuman — Standart tarifida («💳 Tarif»).",
     },
     "lite_need_district": {
-        "ru": "На тарифе Лайт выберите от 1 до 3 районов, иначе подборка не придёт.",
-        "uz": "Layt tarifida 1 tadan 3 tagacha tuman tanlang, aks holda to‘plam kelmaydi.",
+        "ru": "На тарифе Лайт выберите от 1 до 3 районов или городов, иначе подборка не придёт.",
+        "uz": "Layt tarifida 1 tadan 3 tagacha tuman yoki shahar tanlang, aks holda to‘plam kelmaydi.",
     },
     "digest_head": {"ru": "🕐 Новые объявления за час: {n}", "uz": "🕐 So‘nggi bir soatdagi yangi e’lonlar: {n}"},
     "digest_more": {
@@ -342,7 +350,7 @@ def t(key: str, lang: str) -> str:
 
 
 def district_name(key: str, lang: str) -> str:
-    ru, uz, _ = DISTRICTS[key]
+    ru, uz = CITIES[key] if key in CITIES else DISTRICTS[key][:2]
     return uz if lang == "uz" else ru
 
 

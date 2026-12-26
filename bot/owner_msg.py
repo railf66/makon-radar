@@ -13,6 +13,7 @@ import re
 from html import escape
 
 from .i18n import district_name, t
+from .places import CITIES
 
 MODES = ("off", "pick", "auto")
 # Своё сообщение агента не длиннее этого (чат OLX и так режет длинные тексты)
@@ -57,6 +58,8 @@ NOUNS = {
 def _district_ru(key: str) -> str:
     """«Чиланзарский» → «в Чиланзарском районе»."""
     name = district_name(key, "ru")
+    if key in CITIES:  # названия городов не склоняем
+        return f", {name}"
     return f"в {name[:-2]}ом районе" if name.endswith("ий") else f"в районе {name}"
 
 
@@ -72,7 +75,8 @@ def details(item: dict, lang: str) -> str:
     if lang == "uz":
         parts = []
         if item.get("district"):
-            parts.append(f"{district_name(item['district'], 'uz')} tumanidagi")
+            name = district_name(item["district"], "uz")
+            parts.append(f"{name} hududidagi" if item["district"] in CITIES else f"{name} tumanidagi")
         if rooms and item.get("ptype") != "commercial":
             parts.append(f"{rooms} xonali")
         parts.append(uz_noun)
@@ -89,7 +93,7 @@ def details(item: dict, lang: str) -> str:
     parts.append(ru_noun)
     if item.get("district"):
         parts.append(_district_ru(item["district"]))
-    text = " ".join(parts)
+    text = " ".join(parts).replace(" ,", ",")
     extra = [f"{area:g} м²" if area else "", f"этаж {floor}" if floor else ""]
     if extra := ", ".join(x for x in extra if x):
         text += f" ({extra})"

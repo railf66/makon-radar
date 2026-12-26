@@ -46,6 +46,8 @@ class Config:
     contact: str = os.getenv("CONTACT", "")
     olx_enabled: bool = os.getenv("OLX_ENABLED", "1") == "1"
     poll_interval: int = int(os.getenv("POLL_INTERVAL", "600"))
+    # Города и области кроме Ташкента проверяются отдельно от него, раз в столько секунд
+    region_poll_interval: int = int(os.getenv("REGION_POLL_INTERVAL", "600"))
     fresh_hours: int = int(os.getenv("FRESH_HOURS", "48"))
     # У кого столько объявлений за 30 дней и больше, тот посредник, даже если OLX пишет «частное лицо».
     # 0 = не проверять

@@ -11,7 +11,7 @@ from bot.handlers import router
 from bot.i18n import COMMANDS
 from bot.journal import ADMIN_COMMANDS, router as journal_router
 from bot.dilnoza import dilnoza_loop
-from bot.scheduler import poll_loop
+from bot.scheduler import poll_loop, region_loop
 
 
 async def main():
@@ -36,7 +36,8 @@ async def main():
                                       scope=BotCommandScopeChat(chat_id=admin_id))
         except Exception:
             logging.warning("Не смог поставить меню команд админу %s", admin_id)
-    tasks = [asyncio.create_task(poll_loop(bot)), asyncio.create_task(dilnoza_loop(bot))]
+    tasks = [asyncio.create_task(poll_loop(bot)), asyncio.create_task(region_loop(bot)),
+             asyncio.create_task(dilnoza_loop(bot))]
     try:
         await dp.start_polling(bot)
     finally:

@@ -14,6 +14,7 @@ from .db import db
 from .handlers import admin, authorized_user, menu_texts, trial_over
 from .filters import format_listing
 from .i18n import T, district_name, t
+from .places import CITIES
 from .olx import fetch_offer
 
 log = logging.getLogger(__name__)
@@ -315,7 +316,7 @@ def listing_notes(item: dict, offer: dict | None) -> str:
     lines = [item.get("title") or ""]
     lines.append(f"Сделка: {t('deal_' + item['deal'], 'ru')}, тип: {t('ptype_' + item['ptype'], 'ru')}")
     if item.get("district"):
-        lines.append(f"Район: {district_name(item['district'], 'ru')}")
+        lines.append(f"{'Город' if item['district'] in CITIES else 'Район'}: {district_name(item['district'], 'ru')}")
     elif item.get("district_raw"):
         lines.append(f"Район: {item['district_raw']}")
     for key, label in (("rooms", "Комнат"), ("area", "Площадь, м²"), ("floor", "Этаж"), ("price_text", "Цена")):

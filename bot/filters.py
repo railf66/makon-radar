@@ -1,9 +1,12 @@
 from html import escape
 
 from .i18n import t
+from .places import DEFAULT_REGION, user_region
 
 
 def matches(item: dict, f: dict) -> bool:
+    if (item.get("region") or DEFAULT_REGION) != user_region(f):
+        return False
     if f["deal"] and item["deal"] not in f["deal"]:
         return False
     if f["ptype"] and item["ptype"] not in f["ptype"]:
