@@ -608,7 +608,8 @@ async def set_region(cb: CallbackQuery):
     if region == DEFAULT_REGION:
         await cb.message.answer(t("region_set_tashkent", lang))
     else:
-        from .scheduler import region_wake
+        from .scheduler import region_waiting, region_wake
+        region_waiting[cb.from_user.id] = region  # напишем ему, когда регион собран
         region_wake.set()  # не ждём следующей проверки, собираем новый регион сразу
         await cb.message.answer(t("region_set", lang).format(region=region_name(region, lang)))
     if not user["active"]:
