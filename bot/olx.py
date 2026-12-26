@@ -14,6 +14,7 @@ import aiohttp
 
 from .config import OLX_BASE, OLX_CITY_ID, OLX_REGION_ID, OLX_SECTIONS, config
 from .i18n import DISTRICTS
+from .places import DEFAULT_REGION, REGIONS, TASHKENT_CITY_ID, city_key
 
 log = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ def detect_comm(offer: dict, floor: str | None) -> str:
     return ",".join(k for k in COMM_KINDS if k in kinds)
 
 
-def parse_offer(offer: dict, section: dict) -> dict:
+def parse_offer(offer: dict, section: dict, region: str = DEFAULT_REGION) -> dict:
     price = _param(offer, "price")
     amount = price.get("value")
     currency = (price.get("currency") or "").upper()
@@ -122,7 +123,10 @@ def parse_offer(offer: dict, section: dict) -> dict:
     district_raw = " ".join(
         str((loc.get(k) or {}).get("name", "")) for k in ("district", "city")
     ).strip()
-    district = detect_district(district_raw) or detect_district(offer.get("title", ""))
+    if region == DEFAULT_REGION:
+        district = detect_district(district_raw) or detect_district(offer.get("title", ""))
+    else:  # вне Ташкента вместо района город
+        district = city_key((loc.get("city") or {}).get("id"))
 
     photos = offer.get("photos") or []
     photo = None
@@ -146,6 +150,7 @@ def parse_offer(offer: dict, section: dict) -> dict:
                      or _param(offer, "total_area", "area").get("label")),
         "floor": floor,
         "comm": detect_comm(offer, floor) if section["ptype"] == "commercial" else "",
+        "region": region,
         "district": district,
         "district_raw": district_raw,
         "is_owner": 1 if detect_owner(offer) else 0,
@@ -155,14 +160,18 @@ def parse_offer(offer: dict, section: dict) -> dict:
     }
 
 
-async def fetch_section(session: aiohttp.ClientSession, section: dict, limit: int = 40) -> list[dict]:
-    params = {"offset": 0, "limit": limit, "sort_by": "created_at:desc"}
+async def fetch_section(session: aiohttp.ClientSession, section: dict, limit: int = 40,
+                        region: str = DEFAULT_REGION, offset: int = 0) -> list[dict]:
+    params = {"offset": offset, "limit": limit, "sort_by": "created_at:desc"}
     if section.get("category_id"):
         params["category_id"] = section["category_id"]
-    if OLX_REGION_ID:
-        params["region_id"] = OLX_REGION_ID
-    if OLX_CITY_ID:
-        params["city_id"] = OLX_CITY_ID
+    if region != DEFAULT_REGION:
+        params["region_id"] = REGIONS[region][0]
+    else:
+        if OLX_REGION_ID:
+            params["region_id"] = OLX_REGION_ID
+        if OLX_CITY_ID:
+            params["city_id"] = OLX_CITY_ID
     async with session.get(f"{OLX_BASE}/api/v1/offers/", params=params, headers=HEADERS,
                            timeout=aiohttp.ClientTimeout(total=30)) as r:
         r.raise_for_status()
@@ -170,23 +179,30 @@ async def fetch_section(session: aiohttp.ClientSession, section: dict, limit: in
     items = []
     for offer in data.get("data", []):
         try:
-            items.append(parse_offer(offer, section))
+            if region != DEFAULT_REGION and ((offer.get("location") or {}).get("city") or {}).get("id") == TASHKENT_CITY_ID:
+                continue  # на OLX город Ташкент входит в Ташкентскую область, его собираем отдельно
+            items.append(parse_offer(offer, section, region))
         except Exception:  # одно кривое объявление не должно ломать весь сбор
             log.exception("Не разобрал объявление %s", offer.get("id"))
     return items
 
 
-async def fetch_all() -> tuple[list[dict], list[str]]:
-    """Возвращает (объявления, ошибки по разделам)."""
+# В выдаче Ташкентской области большинство объявлений из самого Ташкента, поэтому берём больше страниц
+REGION_PAGES = {"tashobl": 3}
+
+
+async def fetch_all(region: str = DEFAULT_REGION) -> tuple[list[dict], list[str]]:
+    """Возвращает (объявления, ошибки по разделам) одного региона."""
     result, errors = [], []
     async with aiohttp.ClientSession() as session:
         for section in OLX_SECTIONS:
-            try:
-                result += await fetch_section(session, section)
-            except Exception as e:
-                log.warning("Раздел %s: ошибка %s", section["path"], e)
-                errors.append(f"{section['path']}: {e}")
-            await asyncio.sleep(random.uniform(2, 5))  # бережём OLX, не спамим запросами
+            for page in range(REGION_PAGES.get(region, 1)):
+                try:
+                    result += await fetch_section(session, section, region=region, offset=page * 40)
+                except Exception as e:
+                    log.warning("Раздел %s, %s: ошибка %s", section["path"], region, e)
+                    errors.append(f"{section['path']}: {e}")
+                await asyncio.sleep(random.uniform(2, 5))  # бережём OLX, не спамим запросами
     return result, errors
 
 

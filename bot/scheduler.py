@@ -13,6 +13,7 @@ from .sender import send_listing
 from .billing import user_level
 from .handlers import agency_over, fmt_date, tariff_kb, trial_over
 from .i18n import t
+from .places import DEFAULT_REGION, region_name, user_region
 
 log = logging.getLogger(__name__)
 
@@ -53,8 +54,13 @@ async def poll_once(bot: Bot, notify: bool = True) -> int:
         raise RuntimeError("; ".join(errors) or "OLX вернул пустой список: возможно, сайт изменился")
     new = [i for i in items if await db.add_listing(i)]
     log.info("OLX: получено %s, новых %s, ошибок разделов %s", len(items), len(new), len(errors))
-    if not notify:
-        return len(new)
+    if notify:
+        await deliver(bot, new)
+    return len(new)
+
+
+async def deliver(bot: Bot, new: list[dict]):
+    """Рассылает новые объявления агентам по их фильтрам (регион тоже часть фильтра)."""
     for item in new:
         try:
             await check_seller(item)
@@ -79,7 +85,84 @@ async def poll_once(bot: Bot, notify: bool = True) -> int:
             if is_fresh(item) and matches(item, user["filters"]) and await db.mark_sent(user["id"], item["id"]):
                 await send_listing(bot, user, item)
                 await asyncio.sleep(0.05)  # лимиты Telegram
+
+
+# --- города и области кроме Ташкента ---
+# Собираются отдельной задачей, чтобы Ташкент проверялся так же часто, как раньше, и только те,
+# которые выбрал хотя бы один агент с действующим доступом.
+
+region_wake = asyncio.Event()  # агент выбрал новый регион: проверяем, не дожидаясь паузы
+seeded: set[str] = set()       # регионы, где первый (тихий) сбор уже прошёл
+tashkent_down = False          # OLX не отвечает и по Ташкенту: регионы пока не трогаем
+
+
+async def active_regions() -> list[str]:
+    regions = {user_region(u["filters"]) for u in await db.active_users() if not trial_over(u)}
+    return sorted(regions - {DEFAULT_REGION})
+
+
+async def poll_region(bot: Bot, region: str) -> int:
+    """Первый сбор региона только наполняет базу, дальше новые объявления уходят агентам."""
+    items, errors = await fetch_all(region)
+    if errors and not items:
+        raise RuntimeError("; ".join(errors))
+    new = [i for i in items if await db.add_listing(i)]
+    log.info("OLX %s: получено %s, новых %s, ошибок разделов %s", region, len(items), len(new), len(errors))
+    if region in seeded:
+        await deliver(bot, new)
+    elif not errors:  # не все разделы ответили: повторим тихий сбор, иначе потом придёт сразу много старых
+        seeded.add(region)
     return len(new)
+
+
+async def poll_regions(bot: Bot) -> dict[str, str]:
+    """Один круг по выбранным регионам. Возвращает ошибки: регион -> текст."""
+    regions = await active_regions()
+    seeded.intersection_update(regions)  # регион никому не нужен: при возвращении снова начнём тихо
+    failed = {}
+    for region in sorted(regions, key=lambda r: r in seeded):  # новые регионы первыми, их ждут
+        if tashkent_down:
+            break
+        try:
+            await poll_region(bot, region)
+        except Exception as e:
+            log.exception("Ошибка сбора региона %s", region)
+            failed[region] = str(e)
+    return failed
+
+
+async def region_loop(bot: Bot):
+    if not config.olx_enabled:
+        return
+    failures, alerted = 0, False
+    while True:
+        region_wake.clear()
+        try:
+            failed = await poll_regions(bot)
+        except Exception as e:
+            log.exception("Ошибка сбора по регионам")
+            failed = {"все": str(e)}
+        if failed:
+            failures += 1
+            if failures >= ALERT_AFTER and not alerted:
+                names = ", ".join(region_name(r, "ru") if r != "все" else r for r in failed)
+                await notify_admins(bot, f"⚠️ Не собираются объявления по регионам: {names}. "
+                                         f"Уже {failures} проверки подряд. Ташкент проверяется отдельно.\n"
+                                         f"{next(iter(failed.values()))[:300]}")
+                alerted = True
+        else:
+            if alerted:
+                await notify_admins(bot, "✅ Сбор по регионам снова работает.")
+            failures, alerted = 0, False
+        delay = config.region_poll_interval * 2 ** min(failures, 4) if failures else config.region_poll_interval
+        delay = min(delay, max(MAX_BACKOFF, config.region_poll_interval)) + random.uniform(0, 60)
+        if failures:
+            await asyncio.sleep(delay)  # при сбоях OLX не торопим, даже если выбрали новый регион
+            continue
+        try:
+            await asyncio.wait_for(region_wake.wait(), timeout=delay)
+        except asyncio.TimeoutError:
+            pass
 
 
 # Сколько объявлений максимум в одной подборке Лайт
@@ -103,7 +186,7 @@ async def send_digests(bot: Bot):
         if not user["filters"]["districts"]:
             continue  # на Лайте без выбранных районов подборку не шлём
         found = []
-        for item in await db.listings_since(last):
+        for item in await db.listings_since(last, region=user_region(user["filters"])):
             if is_fresh(item) and matches(item, user["filters"]) and await db.mark_sent(user["id"], item["id"]):
                 found.append(item)
         if not found:
@@ -161,6 +244,7 @@ async def poll_loop(bot: Bot):
         return
     # Первый проход только наполняет базу, чтобы не завалить агентов старыми объявлениями
     first = True
+    global tashkent_down
     failures = 0
     alerted = False
     while True:
@@ -178,9 +262,10 @@ async def poll_loop(bot: Bot):
             first = False
             if alerted:
                 await notify_admins(bot, "✅ Сбор с OLX снова работает.")
-            failures, alerted = 0, False
+            failures, alerted, tashkent_down = 0, False, False
         except Exception as e:
             failures += 1
+            tashkent_down = True
             log.exception("Ошибка сбора (%s подряд)", failures)
             if failures >= ALERT_AFTER and not alerted:
                 await notify_admins(

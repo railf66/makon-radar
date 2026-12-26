@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import aiosqlite
 
 from .config import config
+from .places import DEFAULT_REGION, user_region
 
 DEFAULT_FILTERS = {
     "deal": [],        # [] = любые; иначе ["sale", "rent"]
@@ -13,7 +14,8 @@ DEFAULT_FILTERS = {
     "rooms": [],       # [1, 2, 3, 4] (4 = 4 и больше)
     "price_min": 0,    # USD, 0 = без ограничения
     "price_max": 0,
-    "districts": [],   # ключи из i18n.DISTRICTS
+    "region": DEFAULT_REGION,  # ключ из places.REGIONS: Ташкент или область
+    "districts": [],   # Ташкент: ключи из i18n.DISTRICTS, другие регионы: города, places.CITIES
     "owner_only": False,
     "comm": [],        # виды коммерции: ["ground", "building", "bc"], [] = любые
     "owner_msg": "pick",  # сообщение собственнику: off | pick (по кнопке) | auto (сразу)
@@ -157,6 +159,9 @@ class DB:
         if "seller_id" not in lcols:
             # id продавца на OLX: у кого много объявлений, тот скорее посредник
             await self.conn.execute("ALTER TABLE listings ADD COLUMN seller_id TEXT")
+        if "region" not in lcols:
+            # До появления регионов собирали только Ташкент
+            await self.conn.execute(f"ALTER TABLE listings ADD COLUMN region TEXT DEFAULT '{DEFAULT_REGION}'")
         await self.conn.execute("CREATE INDEX IF NOT EXISTS idx_listings_seller ON listings(seller_id)")
 
     async def close(self):
@@ -280,6 +285,16 @@ class DB:
             "SELECT id FROM users WHERE agency_id=? AND authorized=1 ORDER BY created_at", (agency_id,))
         return [await self.get_user(r["id"]) for r in await cur.fetchall()]
 
+    async def inherit_region(self, user_id: int, agency_id: int):
+        """Новый сотрудник получает регион своего агентства (как у первого коллеги)."""
+        user = await self.get_user(user_id)
+        for m in await self.agency_members(agency_id):
+            if m["id"] != user_id:
+                region = user_region(m["filters"])
+                if region != user_region(user["filters"]):
+                    await self.update_user(user_id, filters={**user["filters"], "region": region, "districts": []})
+                return
+
     async def delete_agency_if_empty(self, agency_id: int) -> bool:
         if await self.agency_members(agency_id):
             return False
@@ -316,10 +331,10 @@ class DB:
         cur = await self.conn.execute(
             """INSERT OR IGNORE INTO listings
             (id, deal, ptype, title, url, price_usd, price_text, rooms, area, floor,
-             district, district_raw, is_owner, photo, created_at, first_seen, comm, seller_id)
+             district, district_raw, is_owner, photo, created_at, first_seen, comm, seller_id, region)
             VALUES (:id,:deal,:ptype,:title,:url,:price_usd,:price_text,:rooms,:area,:floor,
-                    :district,:district_raw,:is_owner,:photo,:created_at,:first_seen,:comm,:seller_id)""",
-            {"comm": "", "seller_id": None, **item, "first_seen": now()},
+                    :district,:district_raw,:is_owner,:photo,:created_at,:first_seen,:comm,:seller_id,:region)""",
+            {"comm": "", "seller_id": None, "region": DEFAULT_REGION, **item, "first_seen": now()},
         )
         await self.conn.commit()
         return cur.rowcount > 0
@@ -364,17 +379,18 @@ class DB:
         await self.conn.execute("UPDATE dilnoza SET removed_at=? WHERE listing_id=?", (now(), listing_id))
         await self.conn.commit()
 
-    async def recent_listings(self, days: int = 7, limit: int = 2000):
+    async def recent_listings(self, days: int = 7, limit: int = 2000, region: str = DEFAULT_REGION):
+        """Лимит считаем внутри региона, чтобы области не вытесняли объявления Ташкента."""
         since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
         cur = await self.conn.execute(
-            "SELECT * FROM listings WHERE first_seen>=? ORDER BY first_seen DESC LIMIT ?",
-            (since, limit),
+            "SELECT * FROM listings WHERE first_seen>=? AND region=? ORDER BY first_seen DESC LIMIT ?",
+            (since, region, limit),
         )
         return [dict(r) for r in await cur.fetchall()]
 
-    async def listings_since(self, since: str, limit: int = 500):
+    async def listings_since(self, since: str, limit: int = 500, region: str = DEFAULT_REGION):
         cur = await self.conn.execute(
-            "SELECT * FROM listings WHERE first_seen>? ORDER BY first_seen LIMIT ?", (since, limit)
+            "SELECT * FROM listings WHERE first_seen>? AND region=? ORDER BY first_seen LIMIT ?", (since, region, limit)
         )
         return [dict(r) for r in await cur.fetchall()]
 

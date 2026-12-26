@@ -6,8 +6,8 @@ from openpyxl.utils import get_column_letter
 from .i18n import district_name, t
 
 HEAD = {
-    "ru": ["Дата", "Сделка", "Тип", "Заголовок", "Цена", "Цена, $", "Комнаты", "Площадь", "Этаж", "Район", "Кто", "Ссылка"],
-    "uz": ["Sana", "Bitim", "Turi", "Sarlavha", "Narx", "Narx, $", "Xonalar", "Maydon", "Qavat", "Tuman", "Kim", "Havola"],
+    "ru": ["Дата", "Сделка", "Тип", "Заголовок", "Цена", "Цена, $", "Комнаты", "Площадь", "Этаж", "Район / город", "Кто", "Ссылка"],
+    "uz": ["Sana", "Bitim", "Turi", "Sarlavha", "Narx", "Narx, $", "Xonalar", "Maydon", "Qavat", "Tuman / shahar", "Kim", "Havola"],
 }
 
 
