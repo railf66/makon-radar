@@ -611,6 +611,8 @@ async def set_region(cb: CallbackQuery):
         from .scheduler import region_wake
         region_wake.set()  # не ждём следующей проверки, собираем новый регион сразу
         await cb.message.answer(t("region_set", lang).format(region=region_name(region, lang)))
+    if not user["active"]:
+        await cb.message.answer(t("region_paused", lang))
 
 
 @router.callback_query(F.data == "city_ask")

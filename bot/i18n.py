@@ -113,6 +113,10 @@ T = {
         "ru": "Выбрано: {region}. Начинаю следить за новыми объявлениями. Через несколько минут последние появятся по кнопке «🆕 Последние объявления». Конкретные города можно выбрать в «📍 Города», без выбора приходит весь регион.",
         "uz": "Tanlandi: {region}. Yangi e’lonlarni kuzatishni boshladim. So‘nggilari bir necha daqiqadan keyin «🆕 So‘nggi e’lonlar» tugmasida chiqadi. Aniq shaharlarni «📍 Shaharlar»da tanlash mumkin, tanlanmasa butun hudud keladi.",
     },
+    "region_paused": {
+        "ru": "⏸ Рассылка у вас на паузе. Чтобы новые объявления приходили сами, нажмите «▶️ Включить рассылку».",
+        "uz": "⏸ Yuborish to‘xtatilgan. Yangi e’lonlar o‘zi kelishi uchun «▶️ Yuborishni yoqish» tugmasini bosing.",
+    },
     "region_set_tashkent": {"ru": "Выбран Ташкент.", "uz": "Toshkent tanlandi."},
     "f_owner": {"ru": "Только собственники", "uz": "Faqat egasidan"},
     "done": {"ru": "✅ Готово", "uz": "✅ Tayyor"},
